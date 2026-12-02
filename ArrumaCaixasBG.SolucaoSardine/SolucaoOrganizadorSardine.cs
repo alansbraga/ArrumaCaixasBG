@@ -11,16 +11,15 @@ using Microsoft.Extensions.Options;
 namespace ArrumaCaixasBG.SolucaoSardine;
 internal class SolucaoOrganizadorSardine : ISolucaoOrganizador
 {
-    private readonly Dictionary<int, Caixa> caixaComId = new();
-    //private readonly IOptions<ConfiguracaoXML> configuracao;
+    private readonly IOptions<ConfiguracaoXML>? configuracao;
     private readonly MethodType tipoMetodo;
     private readonly Func<Instance, Configuration, IMethod> fabrica;
 
-    public SolucaoOrganizadorSardine(/*IOptions<ConfiguracaoXML> configuracao,*/
+    public SolucaoOrganizadorSardine(IOptions<ConfiguracaoXML>? configuracao,
         string nome,
         MethodType tipoMetodo, Func<Instance, Configuration, IMethod> fabrica)
     {
-        //this.configuracao = configuracao;
+        this.configuracao = configuracao;
         this.Nome = nome;
         this.tipoMetodo = tipoMetodo;
         this.fabrica = fabrica;
@@ -31,14 +30,16 @@ internal class SolucaoOrganizadorSardine : ISolucaoOrganizador
     public ResultadoOrganizacao Arrumar(IEnumerable<Caixa> caixas, Prateleira prateleira)
     {
         var retorno = new List<Prateleira>();
-        var metodos = CrarMetodos(caixas, prateleira);
+        // Local à chamada: a mesma instância pode rodar em paralelo para várias prateleiras.
+        var caixaComId = new Dictionary<int, Caixa>();
+        var metodos = CrarMetodos(caixas, prateleira, caixaComId);
 
         foreach (var metodo in metodos)
         {
             _ = metodo.Run();
             if (metodo.HasSolution)
             {
-                ConverteSolucao(prateleira, retorno, metodo.Solution);
+                ConverteSolucao(prateleira, retorno, metodo.Solution, caixaComId);
                 //var caminho = Path.Combine(configuracao.Value.PastaDestino, 
                 //    @$"{prateleira.Nome}-{DateTime.Now:yyyy-MM-dd-hh-mm-ss-fff}.xinst");
                 //metodo.Solution.InstanceLinked.WriteXML(caminho);
@@ -49,7 +50,7 @@ internal class SolucaoOrganizadorSardine : ISolucaoOrganizador
         return new ResultadoOrganizacao(Nome, retorno, Enumerable.Empty<Caixa>());
     }
 
-    private void ConverteSolucao(Prateleira prateleira, List<Prateleira> retorno, COSolution solution)
+    private static void ConverteSolucao(Prateleira prateleira, List<Prateleira> retorno, COSolution solution, Dictionary<int, Caixa> caixaComId)
     {
         if (solution is null)
             return;
@@ -93,17 +94,17 @@ internal class SolucaoOrganizadorSardine : ISolucaoOrganizador
     }
 
 
-    private IEnumerable<IMethod> CrarMetodos(IEnumerable<Caixa> caixas, Prateleira prateleira)
+    private IEnumerable<IMethod> CrarMetodos(IEnumerable<Caixa> caixas, Prateleira prateleira, Dictionary<int, Caixa> caixaComId)
     {
         var lista = new List<IMethod>();
 
         void CriaMetodo(MethodType tipoMetodoLocal, Func<Instance, Configuration, IMethod> instancia)
         {
-            var cfg = new Configuration(tipoMetodoLocal, true)
-            {
-                //SolverToUse = solver
-            };
-            var instance = CrarInstance(caixas, prateleira);
+            var cfg = new Configuration(tipoMetodoLocal, true);
+            var limite = configuracao?.Value.LimiteSegundos ?? 0;
+            if (limite > 0)
+                cfg.TimeLimit = TimeSpan.FromSeconds(limite);
+            var instance = CrarInstance(caixas, prateleira, caixaComId);
             var metodo = instancia(instance, cfg);
             lista.Add(metodo);
 
@@ -113,7 +114,7 @@ internal class SolucaoOrganizadorSardine : ISolucaoOrganizador
         return lista;
     }
 
-    private Instance CrarInstance(IEnumerable<Caixa> caixas, Prateleira prateleira)
+    private static Instance CrarInstance(IEnumerable<Caixa> caixas, Prateleira prateleira, Dictionary<int, Caixa> caixaComId)
     {
         var instance = new Instance
         {
@@ -130,7 +131,6 @@ internal class SolucaoOrganizadorSardine : ISolucaoOrganizador
             ID = 1
         });
 
-        caixaComId.Clear();
         var seq = 1;
         foreach (var caixa in caixas.OrderBy(c => c.Nome))
         {

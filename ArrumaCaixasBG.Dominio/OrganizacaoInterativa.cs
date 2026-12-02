@@ -55,24 +55,48 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
         IEnumerable<ISolucaoOrganizador> solucoesLocal,
         IEnumerable<Prateleira> prateleirasLocal,
         IEnumerable<Caixa> caixasLocal,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<ProgressoOrganizacao>? progresso = null)
     {
-        var tasks = new List<Task<ResultadoOrganizacao>>();
-        foreach (var prateleira in prateleirasLocal)
+        var caixasArray = caixasLocal.ToArray();
+        var trabalhos = (from p in prateleirasLocal.ToArray()
+                         from s in solucoesLocal.ToArray()
+                         select (prateleira: p, solucao: s)).ToList();
+        var total = trabalhos.Count;
+        var concluidos = 0;
+        var resultados = new ResultadoOrganizacao?[total];
+        progresso?.Report(new ProgressoOrganizacao(0, total, "Iniciando..."));
+
+        if (OperatingSystem.IsBrowser())
         {
-            if (cancellationToken.IsCancellationRequested)
-                break;
-            foreach (var organizador in solucoesLocal)
+            // O navegador só tem uma thread: roda um trabalho por vez e devolve o controle
+            // à tela entre eles para a barra de progresso (e o cancelamento) funcionarem.
+            for (var i = 0; i < total && !cancellationToken.IsCancellationRequested; i++)
+            {
+                var (prateleira, solucao) = trabalhos[i];
+                progresso?.Report(new ProgressoOrganizacao(concluidos, total, $"{prateleira.Nome} - {solucao.Nome}"));
+                await Task.Delay(30);
+                resultados[i] = solucao.Arrumar(caixasArray, prateleira);
+                concluidos++;
+            }
+            progresso?.Report(new ProgressoOrganizacao(concluidos, total, "Concluído"));
+        }
+        else
+        {
+            var tarefas = trabalhos.Select((t, i) => Task.Run(() =>
             {
                 if (cancellationToken.IsCancellationRequested)
-                    break;
-                tasks.Add(Task.Run(() => organizador.Arrumar(caixasLocal.ToArray(), prateleira), cancellationToken));
-            }
+                    return;
+                resultados[i] = t.solucao.Arrumar(caixasArray, t.prateleira);
+                var feitos = Interlocked.Increment(ref concluidos);
+                progresso?.Report(new ProgressoOrganizacao(feitos, total, $"{t.prateleira.Nome} - {t.solucao.Nome}"));
+            }));
+            await Task.WhenAll(tarefas);
         }
 
-        await Task.WhenAll(tasks);
-        return tasks
-            .Select(t => t.Result)
+        return resultados
+            .Where(r => r.HasValue)
+            .Select(r => r!.Value)
             .ToArray();
     }
 

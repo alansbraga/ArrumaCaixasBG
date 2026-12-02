@@ -40,8 +40,10 @@ public static class Startup
                 ));
         services.AddTransient<ISolucaoOrganizador>(s =>
             new SolucaoOrganizadorEstavel("Estável (com apoio garantido)"));
-        services.AddTransient<ISolucaoOrganizador>(s =>
-            new SolucaoOrganizadorEstavel("Estável + Ordens Aleatórias", tentativasAleatorias: 24));
+        // No navegador cada execução é bem mais lenta, então a versão com ordens aleatórias só existe fora dele.
+        if (!OperatingSystem.IsBrowser())
+            services.AddTransient<ISolucaoOrganizador>(s =>
+                new SolucaoOrganizadorEstavel("Estável + Ordens Aleatórias", tentativasAleatorias: 24));
 
         return services;
     }

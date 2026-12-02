@@ -16,14 +16,18 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
 
     private readonly int tentativasAleatorias;
     private readonly double minApoio;
+    private readonly bool rapido;
 
     public string Nome { get; }
 
-    public SolucaoOrganizadorEstavel(string nome, int tentativasAleatorias = 0, double minApoio = 0.65)
+    /// <param name="rapido">Testa só as 4 combinações que mais costumam vencer (cerca de 9x menos trabalho).
+    /// Por padrão liga no navegador (Blazor WebAssembly), que é bem mais lento e tem uma única thread.</param>
+    public SolucaoOrganizadorEstavel(string nome, int tentativasAleatorias = 0, double minApoio = 0.65, bool? rapido = null)
     {
         Nome = nome;
         this.tentativasAleatorias = tentativasAleatorias;
         this.minApoio = minApoio;
+        this.rapido = rapido ?? OperatingSystem.IsBrowser();
     }
 
     public ResultadoOrganizacao Arrumar(IEnumerable<Caixa> caixas, Prateleira prateleira)
@@ -34,11 +38,23 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
             .ToList();
 
         var tarefas = new List<(List<Caixa> ordem, Estrategia estrategia)>();
-        foreach (var ordenacao in Enum.GetValues<Ordenacao>())
+        if (rapido)
         {
-            var ordem = Ordenar(todas, ordenacao);
-            foreach (var estrategia in estrategias)
-                tarefas.Add((ordem, estrategia));
+            // Combinações que mais venceram em testes com coleções reais (todas preferem caixas em pé).
+            var porVolume = Ordenar(todas, Ordenacao.Volume);
+            tarefas.Add((porVolume, new Estrategia(OrdemEixos.YZX, PreferenciaOrientacao.MenorBase)));
+            tarefas.Add((porVolume, new Estrategia(OrdemEixos.YXZ, PreferenciaOrientacao.MenorBase)));
+            tarefas.Add((porVolume, new Estrategia(OrdemEixos.ZYX, PreferenciaOrientacao.MenorBase)));
+            tarefas.Add((Ordenar(todas, Ordenacao.MaiorDimensao), new Estrategia(OrdemEixos.YZX, PreferenciaOrientacao.MenorBase)));
+        }
+        else
+        {
+            foreach (var ordenacao in Enum.GetValues<Ordenacao>())
+            {
+                var ordem = Ordenar(todas, ordenacao);
+                foreach (var estrategia in estrategias)
+                    tarefas.Add((ordem, estrategia));
+            }
         }
 
         // Semente fixa: o mesmo conjunto de caixas sempre dá o mesmo resultado.

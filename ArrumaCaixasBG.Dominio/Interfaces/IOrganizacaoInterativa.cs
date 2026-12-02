@@ -11,7 +11,8 @@ public interface IOrganizacaoInterativa
     Task<IEnumerable<ResultadoOrganizacao>> OrganizarAsync(IEnumerable<ISolucaoOrganizador> solucoesLocal,
         IEnumerable<Prateleira> prateleirasLocal,
         IEnumerable<Caixa> caixasLocal,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        IProgress<ProgressoOrganizacao>? progresso = null);
 
     void UsarPrateleira(Prateleira prateleira);
 }
