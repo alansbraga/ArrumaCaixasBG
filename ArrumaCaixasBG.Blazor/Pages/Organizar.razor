@@ -1,146 +1,330 @@
 @page "/Organizar"
 @using ArrumaCaixasBG.DadosCSV
+@using ArrumaCaixasBG.SolucaoSardine
+@using Microsoft.Extensions.Options
+@using System.Diagnostics
 @using System.Text
 @using BlazorDownloadFile
 @inject IOrganizacaoInterativa organizador
 @inject IOrigemDados OrigemDados
-@inject DialogService DialogService
+@inject NotificationService Notificacao
 @inject IBlazorDownloadFileService BlazorDownloadFileService
+@inject IOptions<ConfiguracaoXML> ConfigSardine
 
-<RadzenRow Visible=@(!inicou)>
-    <RadzenColumn Size="12">
-        <OrganizacaoInicio InicioRequisitado="InicioRequisitado"></OrganizacaoInicio>
-    </RadzenColumn>
-</RadzenRow>
-<RadzenRow Visible=@inicou>
-    <RadzenSplitter Orientation="Orientation.Horizontal">
-        <RadzenSplitterPane Min="17%" Size="17%">
-            
-            <RadzenListBox @bind-Value=@prateleirasSelecionadas Data=@prateleiras TextProperty="Nome"
-                           FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains" AllowFiltering="true"
-                           Multiple=true AllowClear=true Placeholder="Prateleiras" Style="width: 100%"/>
-            <RadzenListBox @bind-Value=@caixasSelecionadas Data=@caixas TextProperty="Nome"
-                           FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains" AllowFiltering="true"
-                           Multiple=true AllowClear=true Placeholder="Caixas" Style="width: 100%"/>
-            <RadzenListBox @bind-Value=@solucoesSelecionadas Data=@solucoes TextProperty="Nome"
-                           FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains" AllowFiltering="true"
-                           Multiple=true AllowClear=true Placeholder="Algoritmos" Style="width: 100%"/>
-    
-        </RadzenSplitterPane>
-        <RadzenSplitterPane>
-            <RadzenRow>
-                <RadzenRadioButtonList @bind-Value=@visao TValue="int">
+@if (!inicou)
+{
+    <OrganizacaoInicio InicioRequisitado="InicioRequisitado"></OrganizacaoInicio>
+}
+else
+{
+    <RadzenStack Gap="1rem">
+        @* ---------- Resumo ---------- *@
+        <div class="resumo">
+            <div class="resumo-item">
+                <span class="resumo-valor">@caixas.Count</span>
+                <span class="resumo-rotulo">caixas sem prateleira</span>
+            </div>
+            <div class="resumo-item">
+                <span class="resumo-valor">@prateleiras.Count</span>
+                <span class="resumo-rotulo">prateleiras livres</span>
+            </div>
+            <div class="resumo-item ok">
+                <span class="resumo-valor">@organizadas.Count</span>
+                <span class="resumo-rotulo">prateleiras organizadas</span>
+            </div>
+            <div class="resumo-item">
+                <span class="resumo-valor">@(totalGuardadas)</span>
+                <span class="resumo-rotulo">caixas guardadas</span>
+            </div>
+            <div class="resumo-acoes">
+                <RadzenSelectBar @bind-Value=@visao TValue="int" Size="ButtonSize.Medium" Change=@MudouVisao>
                     <Items>
-                        <RadzenRadioButtonListItem Text="Organizar" Value="1"/>
-                        <RadzenRadioButtonListItem Text="Organizadas" Value="2"/>
+                        <RadzenSelectBarItem Text="Organizar" Value="1" />
+                        <RadzenSelectBarItem Text=@($"Organizadas ({organizadas.Count})") Value="2" />
                     </Items>
-                </RadzenRadioButtonList>
-            </RadzenRow>
-            <RadzenRow Visible=@(visao == 1)>
-                <RadzenButton Click=@(OrganizarSelecionados)>Organizar Selecionados</RadzenButton>
-                <RadzenButton Click=@(SelecionarPrateleira) Disabled=@(visaoSelecionar?.Prateleira is null)>Usar Organização</RadzenButton>
-            </RadzenRow>
-            <RadzenRow Visible=@(visao == 2)>
-                <RadzenButton Click=@Salvar>Gravar</RadzenButton>
-            </RadzenRow>
-            <RadzenRow>
-                <VisaoPrateleira @ref="visaoSelecionar" Prateleiras=@(visao == 1 ? prateleirasParaSelecionar : organizador.PrateleirasOrganizadas()) ></VisaoPrateleira>
-            </RadzenRow>
-        </RadzenSplitterPane>
+                </RadzenSelectBar>
+            </div>
+        </div>
 
-    </RadzenSplitter>
+        <RadzenRow Gap="1rem">
+            @* ---------- Painel de seleção ---------- *@
+            <RadzenColumn Size="12" SizeLG="3">
+                <RadzenCard class="painel" Visible=@(visao == 1)>
+                    <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-mb-2">O que organizar</RadzenText>
+                    <RadzenAccordion Multiple="true">
+                        <Items>
+                            <RadzenAccordionItem Text=@($"Prateleiras ({prateleirasSelecionadas.Count}/{prateleiras.Count})") Icon="shelves" Selected="true">
+                                <RadzenListBox @bind-Value=@prateleirasSelecionadas Data=@prateleiras TextProperty="Nome"
+                                               FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains" AllowFiltering="true"
+                                               Multiple=true Placeholder="Prateleiras" Style="width: 100%; height: 14rem" />
+                            </RadzenAccordionItem>
+                            <RadzenAccordionItem Text=@($"Caixas ({caixasSelecionadas.Count}/{caixas.Count})") Icon="inventory_2">
+                                <RadzenListBox @bind-Value=@caixasSelecionadas Data=@caixas TextProperty="Nome"
+                                               FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains" AllowFiltering="true"
+                                               Multiple=true Placeholder="Caixas" Style="width: 100%; height: 20rem" />
+                            </RadzenAccordionItem>
+                            <RadzenAccordionItem Text=@($"Algoritmos ({solucoesSelecionadas.Count}/{solucoes.Count})") Icon="psychology" Selected="true">
+                                <RadzenListBox @bind-Value=@solucoesSelecionadas Data=@solucoes TextProperty="Nome"
+                                               Multiple=true Placeholder="Algoritmos" Style="width: 100%; height: 14rem" />
+                                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-2">
+                                    Tempo máximo de cada algoritmo Sardine, por prateleira (segundos):
+                                </RadzenText>
+                                <RadzenNumeric TValue="int" @bind-Value=@limiteSardine Min="1" Max="120" Style="width: 100%" />
+                            </RadzenAccordionItem>
+                        </Items>
+                    </RadzenAccordion>
+                    <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-2">
+                        @solucoesSelecionadas.Count algoritmos &times; @prateleirasSelecionadas.Count prateleiras
+                        = @(solucoesSelecionadas.Count * prateleirasSelecionadas.Count) execuções.
+                    </RadzenText>
+                </RadzenCard>
+                <RadzenCard class="painel" Visible=@(visao == 2)>
+                    <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-mb-2">Prateleiras organizadas</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Body2" class="texto-suave rz-mb-3">
+                        Escolha, ao lado, qual prateleira ver. Quando terminar, grave o resultado em um arquivo
+                        para abrir depois na tela Visualizar.
+                    </RadzenText>
+                    <RadzenButton Click=@Salvar Icon="download" Text="Gravar arquivo" ButtonStyle="ButtonStyle.Success"
+                                  Disabled=@(organizadas.Count == 0) Style="width: 100%" />
+                </RadzenCard>
+            </RadzenColumn>
 
-    
-</RadzenRow>
+            @* ---------- Área principal ---------- *@
+            <RadzenColumn Size="12" SizeLG="9">
+                <RadzenCard>
+                    @if (visao == 1)
+                    {
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mb-3">
+                            @if (executando)
+                            {
+                                <RadzenButton Click=@Cancelar Icon="stop" Text="Cancelar" ButtonStyle="ButtonStyle.Danger" />
+                            }
+                            else
+                            {
+                                <RadzenButton Click=@OrganizarSelecionados Icon="play_arrow" Text="Organizar selecionados"
+                                              ButtonStyle="ButtonStyle.Primary"
+                                              Disabled=@(!PodeOrganizar) />
+                            }
+                            <RadzenButton Click=@SelecionarPrateleira Icon="check" Text="Usar esta organização"
+                                          ButtonStyle="ButtonStyle.Success"
+                                          Disabled=@(executando || linhaSelecionada is null) />
+                            @if (!executando && !PodeOrganizar)
+                            {
+                                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
+                                    Selecione ao menos uma prateleira, uma caixa e um algoritmo.
+                                </RadzenText>
+                            }
+                        </RadzenStack>
+
+                        @if (executando)
+                        {
+                            <div class="progresso">
+                                <RadzenText TextStyle="TextStyle.Body1" class="rz-mb-1">
+                                    Organizando... @progresso.Concluidos de @progresso.Total
+                                </RadzenText>
+                                <RadzenProgressBar Value=@progresso.Percentual ShowValue="false" Style="height: .75rem" />
+                                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-1">
+                                    @progresso.Descricao
+                                </RadzenText>
+                                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
+                                    A tela pode ficar parada por alguns segundos enquanto um algoritmo mais lento termina.
+                                </RadzenText>
+                            </div>
+                        }
+                        else if (linhas.Count > 0)
+                        {
+                            <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mb-2">
+                                @linhas.Count resultados em @duracao. Clique numa linha para ver a prateleira em 3D.
+                            </RadzenText>
+                            <RadzenDataGrid TItem="LinhaResultado" Data=@linhas SelectionMode="DataGridSelectionMode.Single"
+                                            @bind-Value=@linhasSelecionadas RowSelect=@(l => Escolheu(l))
+                                            AllowSorting="true" AllowFiltering="false" Density="Density.Compact"
+                                            Style="height: 16rem" class="rz-mb-3">
+                                <Columns>
+                                    <RadzenDataGridColumn TItem="LinhaResultado" Property="Aproveitamento" Title="Aproveitamento" Width="11rem" SortOrder="SortOrder.Descending">
+                                        <Template Context="l">
+                                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                                                <RadzenProgressBar Value=@(l.Aproveitamento * 100) ShowValue="false" Style="width: 5rem; height: .5rem" />
+                                                <span>@l.Aproveitamento.ToString("P1")</span>
+                                            </RadzenStack>
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn TItem="LinhaResultado" Property="Prateleira.Nome" Title="Prateleira" />
+                                    <RadzenDataGridColumn TItem="LinhaResultado" Property="Algoritmo" Title="Algoritmo" />
+                                    <RadzenDataGridColumn TItem="LinhaResultado" Property="QuantidadeCaixas" Title="Caixas" Width="6rem" />
+                                </Columns>
+                            </RadzenDataGrid>
+                        }
+                        else
+                        {
+                            <div class="vazio vazio-curto">
+                                <i class="rzi">play_circle</i>
+                                <span>Escolha o que organizar e clique em &ldquo;Organizar selecionados&rdquo;.</span>
+                            </div>
+                        }
+                    }
+
+                    <VisaoPrateleira @ref="visaoSelecionar"
+                                     MostrarSelecao=@(visao == 2)
+                                     Prateleiras=@organizadas
+                                     TextoVazio=@(visao == 2 ? "Nenhuma prateleira organizada ainda." : "Escolha uma linha da tabela para ver a prateleira em 3D.")>
+                    </VisaoPrateleira>
+                </RadzenCard>
+            </RadzenColumn>
+        </RadzenRow>
+    </RadzenStack>
+}
+
 @code {
-    private readonly List<Caixa> caixas = new List<Caixa>();
-    private List<Caixa> caixasSelecionadas = new List<Caixa>();
-    private readonly List<Prateleira> prateleirasParaSelecionar = new();
+    private readonly List<Caixa> caixas = new();
+    private List<Caixa> caixasSelecionadas = new();
 
-    private readonly List<ISolucaoOrganizador> solucoes = new List<ISolucaoOrganizador>();
-    private List<ISolucaoOrganizador> solucoesSelecionadas = new List<ISolucaoOrganizador>();
+    private readonly List<ISolucaoOrganizador> solucoes = new();
+    private List<ISolucaoOrganizador> solucoesSelecionadas = new();
 
-    private readonly List<Prateleira> prateleiras = new List<Prateleira>();
-    private List<Prateleira> prateleirasSelecionadas = new List<Prateleira>();
-    private readonly List<ResultadoOrganizacao> resultados = new();
+    private readonly List<Prateleira> prateleiras = new();
+    private List<Prateleira> prateleirasSelecionadas = new();
+
+    private List<Prateleira> organizadas = new();
+    private readonly List<LinhaResultado> linhas = new();
+    private IList<LinhaResultado>? linhasSelecionadas;
+    private LinhaResultado? linhaSelecionada;
+
     private VisaoPrateleira visaoSelecionar = null!;
-    private readonly Dictionary<string, string> descricoes = new();
     private int visao = 1;
     private bool inicou = false;
 
+    private bool executando;
+    private ProgressoOrganizacao progresso;
+    private CancellationTokenSource? cancelamento;
+    private string duracao = string.Empty;
+    private int limiteSardine = 5;
+
+    private int totalGuardadas => organizadas.Sum(p => p.Caixas.Count());
+    private bool PodeOrganizar => prateleirasSelecionadas.Count > 0 && caixasSelecionadas.Count > 0 && solucoesSelecionadas.Count > 0;
+
+    private sealed record LinhaResultado(Prateleira Prateleira, string Algoritmo)
+    {
+        public double Aproveitamento { get; } = (double)(1 - Prateleira.VolumeNaoUtilizado / Prateleira.Volume);
+        public int QuantidadeCaixas { get; } = Prateleira.Caixas.Count();
+    }
+
+    protected override void OnInitialized()
+    {
+        limiteSardine = ConfigSardine.Value.LimiteSegundos > 0 ? Math.Min(ConfigSardine.Value.LimiteSegundos, 5) : 5;
+    }
 
     private void ArrumarTela()
     {
         caixas.Clear();
         caixas.AddRange(organizador.CaixasDisponiveis().OrderBy(c => c.Nome));
-        caixasSelecionadas.Clear();
-        caixasSelecionadas.AddRange(caixas);
+        caixasSelecionadas = caixas.ToList();
         prateleiras.Clear();
         prateleiras.AddRange(organizador.PrateleirasVazias());
-        prateleirasSelecionadas.Clear();
-        prateleirasSelecionadas.AddRange(prateleiras);
+        prateleirasSelecionadas = prateleiras.ToList();
+        // Mantém a escolha de algoritmos entre uma prateleira e outra (só na primeira vez seleciona todos).
+        var antes = solucoesSelecionadas;
         solucoes.Clear();
         solucoes.AddRange(organizador.SolucoesDisponiveis());
-        solucoesSelecionadas.Clear();
-        solucoesSelecionadas.AddRange(solucoes);
-        descricoes.Clear();
-        prateleirasParaSelecionar.Clear();
+        solucoesSelecionadas = antes.Count > 0 ? solucoes.Where(antes.Contains).ToList() : solucoes.ToList();
+        organizadas = organizador.PrateleirasOrganizadas().ToList();
+        linhas.Clear();
+        linhasSelecionadas = null;
+        linhaSelecionada = null;
+        visaoSelecionar?.Mostrar(null);
     }
 
-    private async Task OrganizarSelecionados(MouseEventArgs arg)
+    private async Task OrganizarSelecionados()
     {
-        ShowBusyDialog();
+        if (executando || !PodeOrganizar)
+            return;
+
+        executando = true;
+        linhas.Clear();
+        linhasSelecionadas = null;
+        linhaSelecionada = null;
+        visaoSelecionar.Mostrar(null);
+        ConfigSardine.Value.LimiteSegundos = limiteSardine;
+        cancelamento = new CancellationTokenSource();
+        progresso = new ProgressoOrganizacao(0, solucoesSelecionadas.Count * prateleirasSelecionadas.Count, "Preparando...");
+        var relogio = Stopwatch.StartNew();
+        var andamento = new Progress<ProgressoOrganizacao>(p =>
+        {
+            progresso = p;
+            InvokeAsync(StateHasChanged);
+        });
+        StateHasChanged();
+        await Task.Delay(50); // deixa a tela desenhar o painel de progresso antes do trabalho pesado
+
         try
         {
-            var source = new CancellationTokenSource();
-            var token = source.Token;
-        
-            resultados.Clear();
-            var organizados = await organizador
-                .OrganizarAsync(solucoesSelecionadas.ToArray(), 
-                    prateleirasSelecionadas.ToArray(), 
-                    caixasSelecionadas.ToArray(),   
-                    token);
-            resultados.AddRange(organizados);
-        
-            prateleirasParaSelecionar.Clear();
-            var l = new List<Prateleira>();
+            var resultados = await organizador.OrganizarAsync(
+                solucoesSelecionadas.ToArray(),
+                prateleirasSelecionadas.ToArray(),
+                caixasSelecionadas.ToArray(),
+                cancelamento.Token,
+                andamento);
+
             foreach (var r in resultados)
-            {
                 foreach (var p in r.Prateleiras)
-                {
-                    var perc = (1 - (p.VolumeNaoUtilizado / p.Volume));
-                    var nova = $"{perc:P2} - {p.Nome} - {r.Descricao}";
+                    linhas.Add(new LinhaResultado(p, r.Descricao));
+            linhas.Sort((a, b) => b.Aproveitamento.CompareTo(a.Aproveitamento));
+            duracao = Formata(relogio.Elapsed);
 
-                    descricoes[nova] = p.Nome;
-                    p.Nome = nova;
-                    l.Add(p);
-                }
-            }
-            prateleirasParaSelecionar.AddRange(l.OrderByDescending(p => 1 - (p.VolumeNaoUtilizado / p.Volume)));
-
+            if (cancelamento.IsCancellationRequested)
+                Notificacao.Notify(NotificationSeverity.Warning, "Organização cancelada", $"{linhas.Count} resultados parciais.");
+            else if (linhas.Count == 0)
+                Notificacao.Notify(NotificationSeverity.Warning, "Sem resultados", "Nenhum algoritmo conseguiu colocar caixas nas prateleiras escolhidas.");
+        }
+        catch (Exception ex)
+        {
+            Notificacao.Notify(NotificationSeverity.Error, "Erro ao organizar", ex.Message);
         }
         finally
         {
-            DialogService.Close(); 
+            executando = false;
+            cancelamento?.Dispose();
+            cancelamento = null;
+            if (linhas.Count > 0)
+                Escolheu(linhas[0], selecionarNaTabela: true);
             StateHasChanged();
         }
     }
 
-    private Task SelecionarPrateleira(MouseEventArgs arg)
+    private void MudouVisao()
     {
-        if (visaoSelecionar.Prateleira is null)
-            return Task.CompletedTask;
-        visaoSelecionar.Prateleira.Nome = descricoes[visaoSelecionar.Prateleira.Nome];
-        organizador.UsarPrateleira(visaoSelecionar.Prateleira);
-        ArrumarTela();
-        StateHasChanged();
-        return Task.CompletedTask;
+        // Na aba "Organizar" a prateleira mostrada é a linha escolhida na tabela.
+        if (visao == 1)
+            visaoSelecionar.Mostrar(linhaSelecionada?.Prateleira);
     }
 
-    private Task Salvar(MouseEventArgs arg)
+    private void Cancelar()
     {
-        var nome = $"Arrumacao{DateTime.Now:yyyy-MM-dd-hh:mm:ss}.json";
+        cancelamento?.Cancel();
+    }
+
+    private void Escolheu(LinhaResultado linha, bool selecionarNaTabela = false)
+    {
+        linhaSelecionada = linha;
+        if (selecionarNaTabela)
+            linhasSelecionadas = new List<LinhaResultado> { linha };
+        visaoSelecionar.Mostrar(linha.Prateleira);
+    }
+
+    private void SelecionarPrateleira()
+    {
+        if (linhaSelecionada is null)
+            return;
+        var usada = linhaSelecionada.Prateleira;
+        organizador.UsarPrateleira(usada);
+        Notificacao.Notify(NotificationSeverity.Success, "Prateleira organizada",
+            $"{usada.Nome}: {usada.Caixas.Count()} caixas ({linhaSelecionada.Aproveitamento:P1}).");
+        ArrumarTela();
+    }
+
+    private Task Salvar()
+    {
+        var nome = $"Arrumacao{DateTime.Now:yyyy-MM-dd-HH_mm_ss}.json";
         var arrumacao = new Arrumacao()
         {
             Nome = nome,
@@ -148,43 +332,34 @@
         };
         var str = System.Text.Json.JsonSerializer.Serialize(arrumacao);
 
-        BlazorDownloadFileService.DownloadFileFromText(nome, str, Encoding.Default, "text/json", false);
+        BlazorDownloadFileService.DownloadFileFromText(nome, str, Encoding.UTF8, "text/json", false);
         return Task.CompletedTask;
     }
-    
-    async Task ShowBusyDialog()
-    {
-        await BusyDialog();
-    }
 
-    async Task BusyDialog()
-    {
-        await DialogService.OpenAsync("", ds =>
-            @<div>
-                <div class="row">
-                    <div class="col-md-12">
-                        Processando...
-                    </div>
-                </div>
-            </div>, new DialogOptions() { ShowTitle = false, Style = "min-height:auto;min-width:auto;width:auto" });
-    }
+    private static string Formata(TimeSpan t) =>
+        t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes} min {t.Seconds} s" : $"{t.TotalSeconds:N1} s";
 
-    private Task InicioRequisitado(InicioOrganizacao arg)
+    private async Task InicioRequisitado(InicioOrganizacao arg)
     {
         try
         {
-            ShowBusyDialog();
             OrigemDados.DefineCaixas(arg.Caixas);
             OrigemDados.DefinePrateleiras(arg.Prateleiras);
             organizador.Iniciar();
             inicou = true;
             ArrumarTela();
         }
-        finally
+        catch (Exception ex)
         {
-            DialogService.Close();
+            inicou = false;
+            Notificacao.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Não foi possível ler os arquivos",
+                Detail = $"Confira o separador (;), os nomes das colunas e o formato dos números. {ex.Message}",
+                Duration = 10000
+            });
         }
-        StateHasChanged();
-        return Task.CompletedTask;
+        await Task.CompletedTask;
     }
 }

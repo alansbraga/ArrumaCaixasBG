@@ -1,67 +1,91 @@
-@using System.Net.Http.Headers
 @using ArrumaCaixasBG.Blazor.Codigo
 
-<h3>Início da Organização</h3>
+<RadzenStack Gap="1.25rem" class="inicio">
+    <div>
+        <RadzenText TextStyle="TextStyle.H5" class="rz-mb-1">Início da organização</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="texto-suave">
+            Escolha os dois arquivos CSV (separados por ponto e vírgula) para começar.
+        </RadzenText>
+    </div>
 
-<RadzenRow>
-    <RadzenStack Orientation="Orientation.Vertical">
-        <RadzenLabel Style="font-size: large">Prateleiras</RadzenLabel>
-        <RadzenLabel> Selecione o arquivo com as praterleiras</RadzenLabel>
-        <RadzenLabel>Colunas necessárias: Nome, Altura, Largura , Profundidade, Ordem</RadzenLabel>
-        <RadzenRow>
-            <InputFile OnChange="@SubiuPrateleiras"/>
-        </RadzenRow>
-    </RadzenStack>
-</RadzenRow>
-<RadzenRow Style="padding-top: 2em;">
-    <RadzenStack>
-        <RadzenLabel Style="font-size: large">Caixas</RadzenLabel>
-        <RadzenLabel>Selecione o arquivo com as caixas</RadzenLabel>
-        <RadzenLabel>Colunas necessárias: Nome, Comprimento, Largura, Altura, Peso</RadzenLabel>
-        <RadzenRow >
-            <InputFile OnChange="@SubiuCaixas" />
-        </RadzenRow>
-    </RadzenStack>
-</RadzenRow>
-<RadzenRow RowGap="2" AlignItems="AlignItems.Center" Style="padding-top: 2em;">
-    <RadzenColumn Size="12">
-        <RadzenLabel> </RadzenLabel>
-        <RadzenButton Click="ClicouIniciou">Iniciar Organização</RadzenButton>
-    </RadzenColumn>
-</RadzenRow>
+    <RadzenRow Gap="1.25rem">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenCard Class=@("cartao-arquivo " + (prateleiras.Length > 0 ? "pronto" : ""))>
+                <RadzenStack Gap="0.75rem">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                        <i class="rzi cartao-icone">shelves</i>
+                        <RadzenText TextStyle="TextStyle.H6" class="rz-m-0">Prateleiras</RadzenText>
+                    </RadzenStack>
+                    <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
+                        Colunas: <b>Nome, Altura, Largura, Profundidade, Ordem</b> (medidas em mm)
+                    </RadzenText>
+                    <InputFile accept=".csv,text/csv" OnChange="@SubiuPrateleiras" />
+                    <StatusArquivo Nome=@nomePrateleiras Tamanho=@prateleiras.Length />
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenCard Class=@("cartao-arquivo " + (caixas.Length > 0 ? "pronto" : ""))>
+                <RadzenStack Gap="0.75rem">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                        <i class="rzi cartao-icone">inventory_2</i>
+                        <RadzenText TextStyle="TextStyle.H6" class="rz-m-0">Caixas</RadzenText>
+                    </RadzenStack>
+                    <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
+                        Colunas: <b>Nome, Comprimento, Largura, Altura, Peso</b> (medidas em mm)
+                    </RadzenText>
+                    <InputFile accept=".csv,text/csv" OnChange="@SubiuCaixas" />
+                    <StatusArquivo Nome=@nomeCaixas Tamanho=@caixas.Length />
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <div>
+        <RadzenButton Click="ClicouIniciou" Icon="play_arrow" Text="Iniciar organização" Size="ButtonSize.Large"
+                      ButtonStyle="ButtonStyle.Primary" Disabled=@(prateleiras.Length == 0 || caixas.Length == 0) />
+        @if (prateleiras.Length == 0 || caixas.Length == 0)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-ml-3">
+                Falta escolher @(prateleiras.Length == 0 && caixas.Length == 0 ? "os dois arquivos" : prateleiras.Length == 0 ? "o arquivo de prateleiras" : "o arquivo de caixas").
+            </RadzenText>
+        }
+    </div>
+</RadzenStack>
 
 @code {
 
-    [Parameter] 
+    [Parameter]
     public EventCallback<InicioOrganizacao> InicioRequisitado { get; set; }
-
-    public Action<byte[], byte[]> Iniciou;
 
     private byte[] prateleiras = Array.Empty<byte>();
     private byte[] caixas = Array.Empty<byte>();
-    
-    private async Task SubiuPrateleiras(InputFileChangeEventArgs e)
+    private string nomePrateleiras = string.Empty;
+    private string nomeCaixas = string.Empty;
+
+    private const long TamanhoMaximo = 10 * 1024 * 1024;
+
+    private static async Task<byte[]> Ler(InputFileChangeEventArgs e)
     {
-        var fileContent = 
-            new StreamContent(e.File.OpenReadStream());
-        
-        fileContent.Headers.ContentType = 
-            new MediaTypeHeaderValue(e.File.ContentType);
-        prateleiras = await fileContent.ReadAsByteArrayAsync();
-    }
-    
-    private async Task SubiuCaixas(InputFileChangeEventArgs e)
-    {
-        var fileContent = 
-            new StreamContent(e.File.OpenReadStream());
-        
-        fileContent.Headers.ContentType = 
-            new MediaTypeHeaderValue(e.File.ContentType);
-        
-        caixas = await fileContent.ReadAsByteArrayAsync();
+        await using var stream = e.File.OpenReadStream(TamanhoMaximo);
+        using var memoria = new MemoryStream();
+        await stream.CopyToAsync(memoria);
+        return memoria.ToArray();
     }
 
-    private async Task ClicouIniciou(MouseEventArgs arg)
+    private async Task SubiuPrateleiras(InputFileChangeEventArgs e)
+    {
+        prateleiras = await Ler(e);
+        nomePrateleiras = e.File.Name;
+    }
+
+    private async Task SubiuCaixas(InputFileChangeEventArgs e)
+    {
+        caixas = await Ler(e);
+        nomeCaixas = e.File.Name;
+    }
+
+    private async Task ClicouIniciou()
     {
         await InicioRequisitado.InvokeAsync(new InicioOrganizacao()
         {

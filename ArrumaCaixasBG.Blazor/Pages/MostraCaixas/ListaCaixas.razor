@@ -2,16 +2,17 @@
 
 
 <RadzenListBox @ref="lista" @bind-Value="Selecionado" Data=@caixas
-               AllowClear=true Placeholder="Caixas" Style="width: 100%; max-width: 200px; height: 400px">
+               AllowClear=true Placeholder="Caixas" Style="width: 100%; height: 100%; min-height: 360px">
     <Template>
         @{
             var atual = (context as CaixaBlazor) ?? throw new Exception("não vai ser nulo");
         }
-        <RadzenCheckBox TValue="bool" @bind-Value=@atual.Ver />
-        <RadzenText TextStyle="TextStyle.Caption">@atual.Nome</RadzenText>
-        <br/>
-        <button style="background-color: @atual.Cor; width: 100%; height: 1em;"></button>
-    </Template>    
+        <div class="item-caixa">
+            <RadzenCheckBox TValue="bool" @bind-Value=@atual.Ver />
+            <span class="cor-caixa" style="background-color: @atual.Cor"></span>
+            <span class="nome-caixa">@atual.Nome</span>
+        </div>
+    </Template>
 </RadzenListBox>
 
 

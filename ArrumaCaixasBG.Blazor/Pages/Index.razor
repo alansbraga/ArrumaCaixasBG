@@ -1,41 +1,62 @@
-﻿@page "/"
+@page "/"
 @using ArrumaCaixasBG.Dominio
-@using System.Net.Http.Headers
 
-<RadzenRow Style="width: 100%">
-    <InputFile @ref="inputFile" OnChange="@SubiuArquivo" />
-</RadzenRow>
-<RadzenRow>
-    <VisaoPrateleira Prateleiras=@prateleiras></VisaoPrateleira>
-</RadzenRow>
+<RadzenStack Gap="1rem">
+    <div>
+        <RadzenText TextStyle="TextStyle.H5" class="rz-mb-1">Visualizar organização</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="texto-suave">
+            Abra um arquivo <b>Arrumacao*.json</b>, gravado na tela Organizar, para ver as prateleiras em 3D.
+        </RadzenText>
+    </div>
+
+    <RadzenCard>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem" Wrap="FlexWrap.Wrap">
+            <InputFile accept=".json,application/json" OnChange="@SubiuArquivo" />
+            @if (arrumacao is not null)
+            {
+                <span class="status-arquivo ok">
+                    <i class="rzi">check_circle</i>
+                    <span><b>@nomeArquivo</b> &middot; @prateleiras.Count() prateleiras</span>
+                </span>
+            }
+            @if (erro is not null)
+            {
+                <span class="status-arquivo erro"><i class="rzi">error</i> @erro</span>
+            }
+        </RadzenStack>
+    </RadzenCard>
+
+    <RadzenCard>
+        <VisaoPrateleira Prateleiras=@prateleiras TextoVazio="Abra um arquivo de organização para começar."></VisaoPrateleira>
+    </RadzenCard>
+</RadzenStack>
 
 @code
 {
-    private IEnumerable<Prateleira> prateleiras = Array.Empty<Prateleira>(); //new []{ Uteis.Prateleira() };
-    private string conteudo;
+    private IEnumerable<Prateleira> prateleiras = Array.Empty<Prateleira>();
     private Arrumacao? arrumacao;
-    private InputFile inputFile;
-
-    private string Conteudo
-    {
-        get => conteudo;
-        set
-        {
-            conteudo = value;
-            arrumacao = Uteis.CriaArrumacao(conteudo);
-            if (arrumacao is not null)
-                prateleiras = arrumacao.Prateleiras;
-        }
-    }
+    private string nomeArquivo = string.Empty;
+    private string? erro;
 
     private async Task SubiuArquivo(InputFileChangeEventArgs e)
     {
-        var fileContent = 
-            new StreamContent(e.File.OpenReadStream());
-
-        fileContent.Headers.ContentType = 
-            new MediaTypeHeaderValue(e.File.ContentType);
-        Conteudo = await fileContent.ReadAsStringAsync();
-
+        erro = null;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(20 * 1024 * 1024);
+            using var leitor = new StreamReader(stream);
+            var conteudo = await leitor.ReadToEndAsync();
+            arrumacao = Uteis.CriaArrumacao(conteudo);
+            if (arrumacao is null)
+                throw new InvalidOperationException("O arquivo está vazio.");
+            prateleiras = arrumacao.Prateleiras;
+            nomeArquivo = e.File.Name;
+        }
+        catch (Exception ex)
+        {
+            arrumacao = null;
+            prateleiras = Array.Empty<Prateleira>();
+            erro = $"Não foi possível ler o arquivo: {ex.Message}";
+        }
     }
 }

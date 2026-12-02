@@ -3,31 +3,54 @@
 @inject CaixasTelaServico Servico
 @inject DialogService DialogService
 
-<RadzenRow AlignItems="AlignItems.Center" Style="width: 100%">
-    <RadzenColumn Size="11">
-        <RadzenDropDown TValue="Prateleira" @bind-Value=@Prateleira Data=@prateleiras TextProperty="Nome" Style="width: 100%"></RadzenDropDown>
-    </RadzenColumn>
-    <RadzenColumn Size="1">
-        <RadzenButton Click=@(args => Pesquisar()) Icon="explore" ButtonStyle="ButtonStyle.Primary"/>
-    </RadzenColumn>
-</RadzenRow>
-<RadzenRow Style="width: 100%">
-    <RadzenColumn Size="2">
-        <RadzenRow Style="width: 100%">
-           <RadzenText Text="Caixas" TextStyle="TextStyle.Caption"></RadzenText> 
-        </RadzenRow>
+@if (MostrarSelecao)
+{
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" class="rz-mb-3">
+        <RadzenDropDown TValue="Prateleira" @bind-Value=@Prateleira Data=@prateleiras TextProperty="Nome"
+                        AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                        Placeholder="Escolha uma prateleira" Style="flex: 1; min-width: 0" />
+        <RadzenButton Click=@(args => Pesquisar()) Icon="search" Text="Procurar caixa" ButtonStyle="ButtonStyle.Light" />
+    </RadzenStack>
+}
+
+@if (prateleira is null)
+{
+    @if (!string.IsNullOrEmpty(TextoVazio))
+    {
+        <RadzenText TextStyle="TextStyle.Body2" class="texto-suave rz-mb-2">@TextoVazio</RadzenText>
+    }
+}
+else
+{
+    <RadzenText TextStyle="TextStyle.Body2" class="texto-suave rz-mb-2">
+        <b>@prateleira.Nome</b> &middot; @prateleira.Largura &times; @prateleira.Altura &times; @prateleira.Profundidade mm
+        &middot; @prateleira.Caixas.Count() caixas
+        &middot; @((1 - prateleira.VolumeNaoUtilizado / prateleira.Volume).ToString("P1")) do volume ocupado
+    </RadzenText>
+}
+@* O visualizador 3D precisa ficar sempre visível: se nascer escondido ele mede 0x0 e nunca mais aparece. *@
+<div class="visao">
+    <div class="visao-lista">
+        <RadzenText TextStyle="TextStyle.Overline" class="rz-mb-1">Caixas</RadzenText>
         <ListaCaixas @ref="lista" Caixas=@dadosTela?.Caixas></ListaCaixas>
-    </RadzenColumn>
-    <RadzenColumn Size="10">
-        <RadzenRow Style="width: 100%">
-           <RadzenText Text=@(prateleira3d?.Selecionado?.Nome ?? "Nenhuma caixa selecionada") TextStyle="TextStyle.Caption"></RadzenText> 
-        </RadzenRow>
+    </div>
+    <div class="visao-3d">
+        <RadzenText TextStyle="TextStyle.Overline" class="rz-mb-1">
+            @(prateleira3d?.Selecionado?.Nome ?? "Clique numa caixa para ver o nome")
+        </RadzenText>
         <Prateleira3D @ref="prateleira3d" DadosTela=@dadosTela MudouSelecao=Mudou></Prateleira3D>
-    </RadzenColumn>
-</RadzenRow>
+    </div>
+</div>
+
 @code {
 
     private List<Prateleira> prateleiras = new();
+
+    /// <summary>Mostra a lista para escolher a prateleira. Desligue quando quem usa o componente escolhe por fora.</summary>
+    [Parameter] public bool MostrarSelecao { get; set; } = true;
+
+    [Parameter] public string TextoVazio { get; set; } = "Nenhuma prateleira para mostrar.";
+
     [Parameter]
     public IEnumerable<Prateleira> Prateleiras
     {
@@ -36,7 +59,12 @@
         {
             prateleiras.Clear();
             prateleiras.AddRange(value);
-            Prateleira = prateleiras.FirstOrDefault();
+            // Quem não mostra a seleção escolhe a prateleira por fora (Mostrar), então a lista não manda.
+            if (!MostrarSelecao)
+                return;
+            // Só volta para a primeira se a prateleira que está na tela deixou de existir.
+            if (prateleira is null || !prateleiras.Contains(prateleira))
+                Prateleira = prateleiras.FirstOrDefault();
         }
     }
 
@@ -50,6 +78,13 @@
             prateleira = value;
             CriaDadosTela();
         }
+    }
+
+    /// <summary>Mostra uma prateleira escolhida por fora do componente.</summary>
+    public void Mostrar(Prateleira? nova)
+    {
+        Prateleira = nova;
+        StateHasChanged();
     }
 
     private void CriaDadosTela()
@@ -90,16 +125,14 @@
             ds.Close(true);
         }
 
-        var result = await DialogService.OpenAsync("Procurar Caixa", ds =>
-            @<RadzenStack Gap="1.5rem">
+        await DialogService.OpenAsync("Procurar caixa", ds =>
+            @<RadzenStack Gap="1rem">
                 <BuscaCaixa Prateleiras="prateleiras" @bind-Selecionado="selecionada"></BuscaCaixa>
-                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween">
-                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center">
-                        <RadzenButton Text="Selecionar" Click="() => Selecionou(ds)" Style="width: 200px;"/>
-                    </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                    <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="() => ds.Close(false)" />
+                    <RadzenButton Text="Ir para a prateleira" Icon="arrow_forward" Click="() => Selecionou(ds)" />
                 </RadzenStack>
             </RadzenStack>);
-        
     }
 
 }

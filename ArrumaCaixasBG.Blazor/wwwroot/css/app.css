@@ -99,3 +99,146 @@ a, .btn-link {
     .loading-progress-text:after {
         content: var(--blazor-load-percentage-text, "Loading");
     }
+
+/* ---------- Organizador de caixas ---------- */
+body {
+    background: #f4f5f9;
+}
+
+.texto-suave {
+    color: #6b6f80;
+}
+
+.rz-card {
+    border-radius: 10px;
+}
+
+.cartao-arquivo {
+    border: 2px dashed #c9cbe0;
+    transition: border-color .15s, background .15s;
+}
+
+    .cartao-arquivo.pronto {
+        border-style: solid;
+        border-color: #43a047;
+        background: #f3faf3;
+    }
+
+.cartao-icone {
+    font-size: 1.8rem;
+    color: #5a3fc0;
+}
+
+.status-arquivo {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: #6b6f80;
+    font-size: .9rem;
+}
+
+    .status-arquivo.ok {
+        color: #2e7d32;
+    }
+
+    .status-arquivo.erro {
+        color: #c62828;
+    }
+
+    .status-arquivo .rzi {
+        font-size: 1.2rem;
+    }
+
+.resumo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2rem;
+    background: #fff;
+    border-radius: 10px;
+    padding: .75rem 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+
+.resumo-item {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.resumo-valor {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: #3b2f8f;
+}
+
+.resumo-item.ok .resumo-valor {
+    color: #2e7d32;
+}
+
+.resumo-rotulo {
+    font-size: .75rem;
+    color: #6b6f80;
+}
+
+.resumo-acoes {
+    margin-left: auto;
+}
+
+.painel .rz-accordion-content {
+    padding: .5rem;
+}
+
+.progresso {
+    padding: 1rem 1.25rem;
+    border-radius: 8px;
+    background: #f1effb;
+    margin-bottom: 1rem;
+}
+
+.vazio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 18rem;
+    color: #8b8fa3;
+    text-align: center;
+}
+
+    .vazio .rzi {
+        font-size: 3rem;
+    }
+
+.vazio-curto {
+    min-height: 8rem;
+}
+
+.visao {
+    display: flex;
+    gap: 1rem;
+    align-items: stretch;
+}
+
+.visao-lista {
+    flex: 0 0 15rem;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.visao-3d {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+@media (max-width: 900px) {
+    .visao {
+        flex-direction: column;
+    }
+
+    .visao-lista {
+        flex-basis: auto;
+    }
+}
