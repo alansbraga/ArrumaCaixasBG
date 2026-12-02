@@ -11,6 +11,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
     private readonly List<Prateleira> prateleiras = new();
 
     private readonly List<Prateleira> organizadas = new();
+    private readonly Dictionary<string, Caixa> originais = new();
 
 
     public OrganizacaoInterativa(
@@ -46,6 +47,11 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
     {
         caixas.Clear();
         caixas.AddRange(repositorioCaixas.LerTodos());
+        // Guarda as caixas como vieram do arquivo (uma caixa guardada numa prateleira vem girada).
+        originais.Clear();
+        foreach (var caixa in caixas)
+            originais.TryAdd(caixa.Nome, caixa);
+        organizadas.Clear();
         prateleiras.Clear();
         prateleiras.AddRange(repositorioPrateleiras.LerTodos());
 
@@ -109,5 +115,14 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
             caixas.Remove(caixas.Single(c => c.Equals(caixa)));
         }
         organizadas.Add(prateleira);
+    }
+
+    public void TrocarPorCaixaDisponivel(string nomeQueSaiu, string nomeQueEntrou)
+    {
+        var entrou = caixas.FirstOrDefault(c => c.Nome == nomeQueEntrou);
+        if (entrou is not null)
+            caixas.Remove(entrou);
+        if (originais.TryGetValue(nomeQueSaiu, out var original) && !caixas.Any(c => c.Nome == nomeQueSaiu))
+            caixas.Add(original);
     }
 }

@@ -1,7 +1,7 @@
 @using ArrumaCaixasBG.Dominio
 
 
-<RadzenListBox @ref="lista" @bind-Value="Selecionado" Data=@caixas
+<RadzenListBox @ref="lista" Value=@Selecionado ValueChanged=@EscolheuNaLista TValue="CaixaBlazor?" Data=@caixas
                AllowClear=true Placeholder="Caixas" Style="width: 100%; height: 100%; min-height: 360px">
     <Template>
         @{
@@ -31,7 +31,17 @@
         }
     }
 
+    /// <summary>Avisa quando o usuário escolhe (ou limpa) uma caixa na lista.</summary>
+    [Parameter]
+    public EventCallback<CaixaBlazor?> EscolheuCaixa { get; set; }
+
     private CaixaBlazor? Selecionado { get; set; }
+
+    private async Task EscolheuNaLista(CaixaBlazor? caixa)
+    {
+        Selecionado = caixa;
+        await EscolheuCaixa.InvokeAsync(caixa);
+    }
     private RadzenListBox<CaixaBlazor?>? lista;
     private List<CaixaBlazor> caixas = new();
     

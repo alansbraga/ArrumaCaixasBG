@@ -1,5 +1,6 @@
 @page "/Organizar"
 @using ArrumaCaixasBG.DadosCSV
+@using ArrumaCaixasBG.Dominio.Troca
 @using ArrumaCaixasBG.SolucaoSardine
 @using Microsoft.Extensions.Options
 @using System.Diagnostics
@@ -167,6 +168,9 @@ else
 
                     <VisaoPrateleira @ref="visaoSelecionar"
                                      MostrarSelecao=@(visao == 2)
+                                     PermitirTroca=@(visao == 2)
+                                     CaixasLivres=@caixas
+                                     Trocou=@Trocou
                                      Prateleiras=@organizadas
                                      TextoVazio=@(visao == 2 ? "Nenhuma prateleira organizada ainda." : "Escolha uma linha da tabela para ver a prateleira em 3D.")>
                     </VisaoPrateleira>
@@ -321,6 +325,20 @@ else
         Notificacao.Notify(NotificationSeverity.Success, "Prateleira organizada",
             $"{usada.Nome}: {usada.Caixas.Count()} caixas ({linhaSelecionada.Aproveitamento:P1}).");
         ArrumarTela();
+    }
+
+    private void Trocou(TrocaRealizada troca)
+    {
+        if (!troca.BEstavaFora)
+            return; // trocou entre prateleiras: as caixas sem prateleira continuam as mesmas
+
+        organizador.TrocarPorCaixaDisponivel(troca.NomeA, troca.NomeB);
+        var escolhidas = caixasSelecionadas.Select(c => c.Nome).ToHashSet();
+        escolhidas.Remove(troca.NomeB);
+        escolhidas.Add(troca.NomeA); // a caixa que saiu da prateleira volta já marcada para a próxima organização
+        caixas.Clear();
+        caixas.AddRange(organizador.CaixasDisponiveis().OrderBy(c => c.Nome));
+        caixasSelecionadas = caixas.Where(c => escolhidas.Contains(c.Nome)).ToList();
     }
 
     private Task Salvar()

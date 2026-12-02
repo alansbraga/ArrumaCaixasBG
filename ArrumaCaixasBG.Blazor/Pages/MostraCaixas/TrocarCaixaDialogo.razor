@@ -1,0 +1,93 @@
+@using ArrumaCaixasBG.Dominio
+@using ArrumaCaixasBG.Dominio.Troca
+@inject DialogService DialogService
+
+<RadzenStack Gap="0.75rem">
+    <RadzenText TextStyle="TextStyle.Body2" class="texto-suave">
+        Escolha a caixa que vai ocupar o lugar de <b>@CaixaSaindo.Nome</b>
+        (@Medidas(CaixaSaindo), na prateleira <b>@Origem.Nome</b>).
+        A troca só é permitida se uma couber no lugar da outra; caixas fora das prateleiras só precisam caber no lugar desta.
+    </RadzenText>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem" Wrap="FlexWrap.Wrap">
+        <input class="rz-textbox" @bind=@filtro @bind:event="oninput"
+               placeholder="Filtrar por nome ou prateleira" style="flex: 1; min-width: 12rem" />
+        <RadzenCheckBox TValue="bool" @bind-Value=@somenteQueCabem Name="somenteCabem" />
+        <RadzenLabel Text="Só as que cabem" Component="somenteCabem" />
+    </RadzenStack>
+
+    <RadzenDataGrid TItem="CandidatoTroca" Data=@Filtrados SelectionMode="DataGridSelectionMode.Single"
+                    @bind-Value=@selecionados RowSelect=@(c => escolhida = c) Density="Density.Compact"
+                    AllowSorting="true" AllowPaging="true" PageSize="8" Style="height: 22rem">
+        <Columns>
+            <RadzenDataGridColumn TItem="CandidatoTroca" Property="Nome" Title="Caixa" />
+            <RadzenDataGridColumn TItem="CandidatoTroca" Title="Onde está" SortProperty="Prateleira.Nome" Width="11rem">
+                <Template Context="c">
+                    @if (c.EstaFora)
+                    {
+                        <span class="texto-suave">Fora das prateleiras</span>
+                    }
+                    else
+                    {
+                        <span>@c.Prateleira!.Nome</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CandidatoTroca" Title="Medidas (mm)" Width="11rem" Sortable="false">
+                <Template Context="c">@Medidas(c.Caixa)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CandidatoTroca" Title="Situação" SortProperty="Avaliacao.Possivel" Width="14rem">
+                <Template Context="c">
+                    @if (c.Avaliacao.Possivel)
+                    {
+                        <span class="status-arquivo ok"><i class="rzi">check_circle</i> @c.Avaliacao.Motivo</span>
+                    }
+                    else
+                    {
+                        <span class="texto-suave" title="@c.Avaliacao.Motivo" style="display: inline-flex; align-items: center; gap: .25rem"><i class="rzi">block</i> Não cabe</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+
+    @if (escolhida is not null && !escolhida.Avaliacao.Possivel)
+    {
+        <RadzenText TextStyle="TextStyle.Caption" class="status-arquivo erro">@escolhida.Avaliacao.Motivo</RadzenText>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem">
+        <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click=@(() => DialogService.Close(null)) />
+        <RadzenButton Text="Trocar" Icon="swap_horiz" ButtonStyle="ButtonStyle.Primary"
+                      Disabled=@(escolhida is null || !escolhida.Avaliacao.Possivel)
+                      Click=@(() => DialogService.Close(escolhida)) />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    [Parameter, EditorRequired] public Prateleira Origem { get; set; } = null!;
+    [Parameter, EditorRequired] public CaixaArrumada CaixaSaindo { get; set; } = null!;
+    [Parameter, EditorRequired] public IEnumerable<Prateleira> Prateleiras { get; set; } = Array.Empty<Prateleira>();
+    [Parameter] public IEnumerable<Caixa> Livres { get; set; } = Array.Empty<Caixa>();
+    [Parameter] public double MinApoio { get; set; } = 0.65;
+
+    private List<CandidatoTroca> candidatos = new();
+    private IList<CandidatoTroca>? selecionados;
+    private CandidatoTroca? escolhida;
+    private string filtro = string.Empty;
+    private bool somenteQueCabem = true;
+
+    protected override void OnInitialized()
+    {
+        candidatos = TrocaCaixas.Candidatos(Origem, CaixaSaindo, Prateleiras, Livres, MinApoio);
+    }
+
+    private IEnumerable<CandidatoTroca> Filtrados =>
+        candidatos
+            .Where(c => !somenteQueCabem || c.Avaliacao.Possivel)
+            .Where(c => string.IsNullOrWhiteSpace(filtro)
+                        || c.Nome.Contains(filtro, StringComparison.CurrentCultureIgnoreCase)
+                        || (c.Prateleira?.Nome.Contains(filtro, StringComparison.CurrentCultureIgnoreCase) ?? false));
+
+    private static string Medidas(Caixa c) => $"{c.Largura:0.#} × {c.Altura:0.#} × {c.Comprimento:0.#}";
+}

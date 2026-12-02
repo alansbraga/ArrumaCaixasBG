@@ -1,7 +1,9 @@
 @using ArrumaCaixasBG.Dominio
+@using ArrumaCaixasBG.Dominio.Troca
 @using Blazor3D.Core
 @inject CaixasTelaServico Servico
 @inject DialogService DialogService
+@inject NotificationService Notificacao
 
 @if (MostrarSelecao)
 {
@@ -27,12 +29,26 @@ else
         &middot; @prateleira.Caixas.Count() caixas
         &middot; @((1 - prateleira.VolumeNaoUtilizado / prateleira.Volume).ToString("P1")) do volume ocupado
     </RadzenText>
+    @if (PermitirTroca)
+    {
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
+            <RadzenButton Click=@Trocar Icon="swap_horiz" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                          Text=@(selecionada is null ? "Trocar caixa" : $"Trocar \"{selecionada.Nome}\"")
+                          Disabled=@(selecionada is null) />
+            @if (selecionada is null)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
+                    Escolha uma caixa na lista ou clicando nela no 3D para trocá-la por outra.
+                </RadzenText>
+            }
+        </RadzenStack>
+    }
 }
 @* O visualizador 3D precisa ficar sempre visível: se nascer escondido ele mede 0x0 e nunca mais aparece. *@
 <div class="visao">
     <div class="visao-lista">
         <RadzenText TextStyle="TextStyle.Overline" class="rz-mb-1">Caixas</RadzenText>
-        <ListaCaixas @ref="lista" Caixas=@dadosTela?.Caixas></ListaCaixas>
+        <ListaCaixas @ref="lista" Caixas=@dadosTela?.Caixas EscolheuCaixa=@EscolheuNaLista></ListaCaixas>
     </div>
     <div class="visao-3d">
         <RadzenText TextStyle="TextStyle.Overline" class="rz-mb-1">
@@ -50,6 +66,18 @@ else
     [Parameter] public bool MostrarSelecao { get; set; } = true;
 
     [Parameter] public string TextoVazio { get; set; } = "Nenhuma prateleira para mostrar.";
+
+    /// <summary>Mostra o botão para trocar a caixa escolhida por outra (as prateleiras mostradas são alteradas).</summary>
+    [Parameter] public bool PermitirTroca { get; set; }
+
+    /// <summary>Caixas que estão fora de todas as prateleiras e também podem entrar numa troca.</summary>
+    [Parameter] public IEnumerable<Caixa> CaixasLivres { get; set; } = Array.Empty<Caixa>();
+
+    /// <summary>Apoio mínimo (0 a 1) exigido da caixa que entra.</summary>
+    [Parameter] public double MinApoio { get; set; } = 0.65;
+
+    /// <summary>Avisa depois de uma troca feita, para quem guarda as caixas livres acertar a lista.</summary>
+    [Parameter] public EventCallback<TrocaRealizada> Trocou { get; set; }
 
     [Parameter]
     public IEnumerable<Prateleira> Prateleiras
@@ -89,6 +117,7 @@ else
 
     private void CriaDadosTela()
     {
+        selecionada = null;
         if (this.Prateleira is not null)
             dadosTela = Servico.Transforma(this.Prateleira);
         else
@@ -107,11 +136,49 @@ else
     private ListaCaixas? lista;
     private Prateleira? prateleira;
 
+    private CaixaBlazor? selecionada;
+
     private Task Mudou(CaixaBlazor? caixa)
     {
+        selecionada = caixa;
         lista?.SelecionarItem(caixa);
 
         return Task.CompletedTask;
+    }
+
+    private Task EscolheuNaLista(CaixaBlazor? caixa)
+    {
+        selecionada = caixa;
+        return Task.CompletedTask;
+    }
+
+    private async Task Trocar()
+    {
+        if (prateleira is null || selecionada is null)
+            return;
+
+        var origem = prateleira;
+        var saindo = selecionada.Caixa;
+        var escolha = await DialogService.OpenAsync<TrocarCaixaDialogo>($"Trocar \"{saindo.Nome}\"",
+            new Dictionary<string, object>
+            {
+                [nameof(TrocarCaixaDialogo.Origem)] = origem,
+                [nameof(TrocarCaixaDialogo.CaixaSaindo)] = saindo,
+                [nameof(TrocarCaixaDialogo.Prateleiras)] = prateleiras.ToArray(),
+                [nameof(TrocarCaixaDialogo.Livres)] = CaixasLivres.ToArray(),
+                [nameof(TrocarCaixaDialogo.MinApoio)] = MinApoio
+            },
+            new DialogOptions { Width = "52rem", Resizable = true, Draggable = true });
+
+        if (escolha is not CandidatoTroca candidato || !candidato.Avaliacao.Possivel)
+            return;
+
+        TrocaCaixas.Aplicar(candidato.Avaliacao, origem, candidato.Prateleira);
+        CriaDadosTela();
+        var onde = candidato.EstaFora ? "saiu das prateleiras" : $"foi para {candidato.Prateleira!.Nome}";
+        Notificacao.Notify(NotificationSeverity.Success, "Troca feita", $"\"{candidato.Nome}\" entrou em {origem.Nome}; \"{saindo.Nome}\" {onde}.");
+        await Trocou.InvokeAsync(new TrocaRealizada(saindo.Nome, candidato.Nome, candidato.EstaFora));
+        StateHasChanged();
     }
 
     private async Task Pesquisar()
