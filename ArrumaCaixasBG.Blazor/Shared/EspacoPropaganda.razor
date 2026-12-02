@@ -1,0 +1,43 @@
+@inject PropagandasServico Servico
+
+@if (propaganda is not null)
+{
+    <div class="propaganda" role="complementary" aria-label="Publicidade">
+        <span class="propaganda-rotulo">@(propaganda.Tipo.Equals("afiliado", StringComparison.OrdinalIgnoreCase) ? "Link de afiliado" : "Publicidade")</span>
+        <div class="propaganda-corpo">
+            @if (!string.IsNullOrWhiteSpace(propaganda.Imagem))
+            {
+                <img class="propaganda-imagem" src="@propaganda.Imagem" alt="@propaganda.Titulo" />
+            }
+            <div class="propaganda-texto">
+                <strong>@propaganda.Titulo</strong>
+                <span>@propaganda.Texto</span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(propaganda.Link))
+            {
+                <a class="propaganda-link" href="@propaganda.Link" target="_blank"
+                   rel="sponsored noopener noreferrer">
+                    @propaganda.TextoLink
+                </a>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Progresso de 0 a 100. A propaganda muda quando ele passa de um intervalo para o seguinte.</summary>
+    [Parameter] public double Percentual { get; set; }
+
+    private ConfiguracaoPropagandas config = new() { Ativo = false };
+    private Propaganda? propaganda;
+
+    protected override async Task OnInitializedAsync()
+    {
+        config = await Servico.ObterAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        propaganda = PropagandasServico.Escolher(config, Percentual);
+    }
+}

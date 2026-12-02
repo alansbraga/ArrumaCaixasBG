@@ -242,3 +242,51 @@ body {
         flex-basis: auto;
     }
 }
+
+/* ---------- Propaganda ---------- */
+.propaganda {
+    margin-top: 1rem;
+    border: 1px solid #e0def0;
+    border-radius: 8px;
+    background: #fff;
+    padding: .5rem .75rem .75rem;
+}
+
+.propaganda-rotulo {
+    display: block;
+    font-size: .65rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: #8b8fa3;
+    margin-bottom: .35rem;
+}
+
+.propaganda-corpo {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.propaganda-imagem {
+    max-height: 3.5rem;
+    max-width: 8rem;
+    object-fit: contain;
+}
+
+.propaganda-texto {
+    flex: 1 1 12rem;
+    display: flex;
+    flex-direction: column;
+    font-size: .85rem;
+}
+
+.propaganda-link {
+    padding: .35rem .8rem;
+    border-radius: 6px;
+    background: #5a3fc0;
+    color: #fff !important;
+    text-decoration: none;
+    font-size: .85rem;
+    white-space: nowrap;
+}

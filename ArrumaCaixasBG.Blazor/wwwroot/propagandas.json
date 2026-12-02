@@ -1,0 +1,30 @@
+{
+  "ativo": true,
+  "mudarACadaPercentual": 25,
+  "propagandas": [
+    {
+      "titulo": "Seu anúncio aqui",
+      "texto": "Exemplo de espaço de patrocinador. Troque este texto em wwwroot/propagandas.json.",
+      "link": "https://example.com/patrocinador",
+      "textoLink": "Saiba mais",
+      "tipo": "patrocinado",
+      "ativo": true
+    },
+    {
+      "titulo": "Estantes e organizadores",
+      "texto": "Exemplo de link de afiliado: cadastre o seu link de loja aqui.",
+      "link": "https://example.com/afiliado",
+      "textoLink": "Ver ofertas",
+      "tipo": "afiliado",
+      "ativo": true
+    },
+    {
+      "titulo": "Gostou da ferramenta?",
+      "texto": "Exemplo de pedido de apoio: coloque aqui o seu link de Pix ou de contribuição.",
+      "link": "https://example.com/apoio",
+      "textoLink": "Apoiar",
+      "tipo": "patrocinado",
+      "ativo": true
+    }
+  ]
+}
