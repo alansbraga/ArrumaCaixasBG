@@ -16,6 +16,9 @@ public interface IOrganizacaoInterativa
 
     void UsarPrateleira(Prateleira prateleira);
 
+    /// <summary>Desfaz a organização de uma prateleira: ela volta a ficar vazia e suas caixas voltam a ficar disponíveis.</summary>
+    void DesfazerPrateleira(Prateleira prateleira);
+
     /// <summary>
     /// Registra que, numa prateleira já organizada, a caixa <paramref name="nomeQueSaiu"/> foi trocada pela caixa
     /// <paramref name="nomeQueEntrou"/>, que estava sem prateleira: a primeira volta para as disponíveis e a segunda deixa de estar.

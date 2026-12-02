@@ -9,6 +9,7 @@
 @inject IOrganizacaoInterativa organizador
 @inject IOrigemDados OrigemDados
 @inject NotificationService Notificacao
+@inject DialogService DialogService
 @inject IBlazorDownloadFileService BlazorDownloadFileService
 @inject IOptions<ConfiguracaoXML> ConfigSardine
 
@@ -87,6 +88,8 @@ else
                     </RadzenText>
                     <RadzenButton Click=@Salvar Icon="download" Text="Gravar arquivo" ButtonStyle="ButtonStyle.Success"
                                   Disabled=@(organizadas.Count == 0) Style="width: 100%" />
+                    <RadzenButton Click=@Excluir Icon="delete" Text="Excluir esta organização" ButtonStyle="ButtonStyle.Danger"
+                                  Variant="Variant.Outlined" Disabled=@(visaoSelecionar?.Prateleira is null) Style="width: 100%" class="rz-mt-2" />
                 </RadzenCard>
             </RadzenColumn>
 
@@ -325,6 +328,22 @@ else
         Notificacao.Notify(NotificationSeverity.Success, "Prateleira organizada",
             $"{usada.Nome}: {usada.Caixas.Count()} caixas ({linhaSelecionada.Aproveitamento:P1}).");
         ArrumarTela();
+    }
+
+    private async Task Excluir()
+    {
+        var alvo = visaoSelecionar?.Prateleira;
+        if (alvo is null)
+            return;
+        var confirmou = await DialogService.Confirm(
+            $"A prateleira \"{alvo.Nome}\" volta a ficar vazia e suas {alvo.Caixas.Count()} caixas voltam a ficar disponíveis.",
+            "Excluir organização", new ConfirmOptions { OkButtonText = "Excluir", CancelButtonText = "Cancelar" });
+        if (confirmou != true)
+            return;
+        organizador.DesfazerPrateleira(alvo);
+        Notificacao.Notify(NotificationSeverity.Info, "Organização excluída", $"{alvo.Nome} voltou a ficar disponível.");
+        ArrumarTela();
+        visao = 2;
     }
 
     private void Trocou(TrocaRealizada troca)

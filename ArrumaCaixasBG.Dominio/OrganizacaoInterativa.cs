@@ -12,6 +12,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
 
     private readonly List<Prateleira> organizadas = new();
     private readonly Dictionary<string, Caixa> originais = new();
+    private readonly Dictionary<string, Prateleira> vazias = new();
 
 
     public OrganizacaoInterativa(
@@ -52,6 +53,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
         foreach (var caixa in caixas)
             originais.TryAdd(caixa.Nome, caixa);
         organizadas.Clear();
+        vazias.Clear();
         prateleiras.Clear();
         prateleiras.AddRange(repositorioPrateleiras.LerTodos());
 
@@ -110,11 +112,28 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
     {
         var organizada = prateleiras.Single(p => p.Equals(prateleira));
         prateleiras.Remove(organizada);
+        vazias[organizada.Nome] = organizada;
         foreach (var caixa in prateleira.Caixas)
         {
             caixas.Remove(caixas.Single(c => c.Equals(caixa)));
         }
         organizadas.Add(prateleira);
+    }
+
+    public void DesfazerPrateleira(Prateleira prateleira)
+    {
+        var organizada = organizadas.FirstOrDefault(p => p.Equals(prateleira));
+        if (organizada is null)
+            return;
+        organizadas.Remove(organizada);
+        foreach (var caixa in organizada.Caixas)
+            if (originais.TryGetValue(caixa.Nome, out var original) && !caixas.Any(c => c.Nome == caixa.Nome))
+                caixas.Add(original);
+        if (vazias.Remove(organizada.Nome, out var vazia))
+            prateleiras.Add(vazia);
+        else
+            prateleiras.Add(new Prateleira { Nome = organizada.Nome, Altura = organizada.Altura, Largura = organizada.Largura, Profundidade = organizada.Profundidade, Ordem = organizada.Ordem });
+        prateleiras.Sort((a, b) => a.Ordem.CompareTo(b.Ordem));
     }
 
     public void TrocarPorCaixaDisponivel(string nomeQueSaiu, string nomeQueEntrou)
