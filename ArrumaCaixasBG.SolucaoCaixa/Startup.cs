@@ -38,7 +38,11 @@ public static class Startup
                     GuillotineSplitHeuristic.SplitShorterLeftoverAxis),
                 "Guilhotina Menor altura Menor Sobra"
                 ));
-        
+        services.AddTransient<ISolucaoOrganizador>(s =>
+            new SolucaoOrganizadorEstavel("Estável (com apoio garantido)"));
+        services.AddTransient<ISolucaoOrganizador>(s =>
+            new SolucaoOrganizadorEstavel("Estável + Ordens Aleatórias", tentativasAleatorias: 24));
+
         return services;
     }
 }

@@ -19,5 +19,7 @@ builder.Services.AddDadosCSVWeb(builder.Configuration);
 builder.Services.AddArrumaCaixasInterativas();
 builder.Services.AddSolucoesComoCaixa();
 builder.Services.AddSolucoesSardine(builder.Configuration);
+// Corrige as soluções acima para nenhuma caixa ficar sem apoio. Use manterOriginais: true para ver as duas versões.
+builder.Services.AddGravidadeNasSolucoes();
 builder.Services.AddBlazorDownloadFile(ServiceLifetime.Scoped);
 await builder.Build().RunAsync();

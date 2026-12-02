@@ -13,6 +13,8 @@ console
         services.AddDadosCSV(configuracao);
         services.AddSolucoesComoCaixa();
         services.AddSolucoesSardine(configuracao);
+        // Corrige as soluções acima para nenhuma caixa ficar sem apoio. Use manterOriginais: true para ver as duas versões.
+        services.AddGravidadeNasSolucoes();
         services.AddArrumaCaixaBGMostrarEmImagens(configuracao);
 
         services.AddTransient<ControlePrincipal>();
