@@ -76,6 +76,9 @@ else
     /// <summary>Apoio mínimo (0 a 1) exigido da caixa que entra.</summary>
     [Parameter] public double MinApoio { get; set; } = 0.65;
 
+    /// <summary>Avisa qual prateleira está sendo mostrada (nula quando nenhuma).</summary>
+    [Parameter] public EventCallback<Prateleira?> PrateleiraMudou { get; set; }
+
     /// <summary>Avisa depois de uma troca feita, para quem guarda as caixas livres acertar a lista.</summary>
     [Parameter] public EventCallback<TrocaRealizada> Trocou { get; set; }
 
@@ -118,6 +121,7 @@ else
     private void CriaDadosTela()
     {
         selecionada = null;
+        _ = PrateleiraMudou.InvokeAsync(this.Prateleira);
         if (this.Prateleira is not null)
             dadosTela = Servico.Transforma(this.Prateleira);
         else
