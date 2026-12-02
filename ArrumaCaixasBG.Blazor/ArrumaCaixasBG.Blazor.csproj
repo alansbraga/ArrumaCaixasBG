@@ -4,6 +4,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <!-- AOT deixa os algoritmos ~15x mais rapidos no navegador. Só vale no publish (precisa do workload wasm-tools-net10:
+       dotnet workload install wasm-tools-net10). O dotnet run/build normal não é afetado. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Blazor3D" Version="0.1.24" />
     <PackageReference Include="BlazorDownloadFile" Version="2.4.0.2" />
