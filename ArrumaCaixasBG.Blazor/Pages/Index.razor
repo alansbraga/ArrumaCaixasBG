@@ -1,5 +1,10 @@
 @page "/"
 @using ArrumaCaixasBG.Dominio
+@using ArrumaCaixasBG.Dominio.Troca
+@using System.Text
+@using BlazorDownloadFile
+@inject IBlazorDownloadFileService BlazorDownloadFileService
+@inject NotificationService Notificacao
 
 <RadzenStack Gap="1rem">
     <div>
@@ -19,6 +24,14 @@
                     <span><b>@nomeArquivo</b> &middot; @prateleiras.Count() prateleiras</span>
                 </span>
             }
+            @if (arrumacao is not null)
+            {
+                <RadzenButton Click=@Gravar Icon="download" Text="Gravar arquivo" ButtonStyle="ButtonStyle.Success" />
+                @if (alterado)
+                {
+                    <span class="status-arquivo erro"><i class="rzi">edit</i> Há trocas ainda não gravadas</span>
+                }
+            }
             @if (erro is not null)
             {
                 <span class="status-arquivo erro"><i class="rzi">error</i> @erro</span>
@@ -27,7 +40,7 @@
     </RadzenCard>
 
     <RadzenCard>
-        <VisaoPrateleira Prateleiras=@prateleiras PermitirTroca="true" TextoVazio="Abra um arquivo de organização para começar."></VisaoPrateleira>
+        <VisaoPrateleira Prateleiras=@prateleiras PermitirTroca="true" Trocou=@Trocou TextoVazio="Abra um arquivo de organização para começar."></VisaoPrateleira>
     </RadzenCard>
 </RadzenStack>
 
@@ -37,6 +50,23 @@
     private Arrumacao? arrumacao;
     private string nomeArquivo = string.Empty;
     private string? erro;
+    private bool alterado;
+
+    private void Trocou(TrocaRealizada troca) => alterado = true;
+
+    private Task Gravar()
+    {
+        if (arrumacao is null)
+            return Task.CompletedTask;
+
+        var nome = $"Arrumacao{DateTime.Now:yyyy-MM-dd-HH_mm_ss}.json";
+        var novo = new Arrumacao { Nome = nome, Prateleiras = prateleiras };
+        var json = System.Text.Json.JsonSerializer.Serialize(novo);
+        BlazorDownloadFileService.DownloadFileFromText(nome, json, Encoding.UTF8, "text/json", false);
+        alterado = false;
+        Notificacao.Notify(NotificationSeverity.Success, "Arquivo gravado", nome);
+        return Task.CompletedTask;
+    }
 
     private async Task SubiuArquivo(InputFileChangeEventArgs e)
     {
@@ -51,6 +81,7 @@
                 throw new InvalidOperationException("O arquivo está vazio.");
             prateleiras = arrumacao.Prateleiras;
             nomeArquivo = e.File.Name;
+            alterado = false;
         }
         catch (Exception ex)
         {
