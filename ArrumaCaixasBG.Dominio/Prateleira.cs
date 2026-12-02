@@ -10,6 +10,9 @@ public class Prateleira : IEquatable<Prateleira>
     public decimal Largura { get; set; }
     public int Ordem { get; set; }
 
+    /// <summary>Área que só guarda caixas sem prateleira (sem limites de tamanho nem apoio).</summary>
+    public bool SemLimite { get; set; }
+
     public decimal Profundidade { get; set; }
 
     public Prateleira()

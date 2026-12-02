@@ -25,9 +25,17 @@
 else
 {
     <RadzenText TextStyle="TextStyle.Body2" class="texto-suave rz-mb-2">
-        <b>@prateleira.Nome</b> &middot; @prateleira.Largura &times; @prateleira.Altura &times; @prateleira.Profundidade mm
-        &middot; @prateleira.Caixas.Count() caixas
-        &middot; @((1 - prateleira.VolumeNaoUtilizado / prateleira.Volume).ToString("P1")) do volume ocupado
+        <b>@prateleira.Nome</b>
+        @if (prateleira.SemLimite)
+        {
+            <span>&middot; caixas sem prateleira &middot; @prateleira.Caixas.Count() caixas</span>
+        }
+        else
+        {
+            <span>&middot; @prateleira.Largura &times; @prateleira.Altura &times; @prateleira.Profundidade mm
+            &middot; @prateleira.Caixas.Count() caixas
+            &middot; @((1 - prateleira.VolumeNaoUtilizado / prateleira.Volume).ToString("P1")) do volume ocupado</span>
+        }
     </RadzenText>
     @if (PermitirTroca)
     {

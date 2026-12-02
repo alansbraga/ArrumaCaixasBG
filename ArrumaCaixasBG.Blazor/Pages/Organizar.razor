@@ -88,6 +88,9 @@ else
                     </RadzenText>
                     <RadzenButton Click=@Salvar Icon="download" Text="Gravar arquivo" ButtonStyle="ButtonStyle.Success"
                                   Disabled=@(organizadas.Count == 0) Style="width: 100%" />
+                    <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-1">
+                        As caixas que sobrarem são gravadas na área &ldquo;Sem Prateleira&rdquo;.
+                    </RadzenText>
                     <RadzenButton Click=@Excluir Icon="delete" Text="Excluir esta organização" ButtonStyle="ButtonStyle.Danger"
                                   Variant="Variant.Outlined" Disabled=@(prateleiraMostrada is null) Style="width: 100%" class="rz-mt-2" />
                 </RadzenCard>
@@ -332,6 +335,16 @@ else
         ArrumarTela();
     }
 
+    // As caixas que sobraram vão numa "prateleira" à parte para poderem ser vistas e trocadas depois.
+    private List<Prateleira> PrateleirasParaGravar()
+    {
+        var lista = organizador.PrateleirasOrganizadas().ToList();
+        var sobras = organizador.CaixasDisponiveis().ToList();
+        if (sobras.Count > 0)
+            lista.Add(SemPrateleira.Criar(sobras));
+        return lista;
+    }
+
     private async Task Excluir()
     {
         var alvo = prateleiraMostrada;
@@ -368,7 +381,7 @@ else
         var arrumacao = new Arrumacao()
         {
             Nome = nome,
-            Prateleiras = organizador.PrateleirasOrganizadas()
+            Prateleiras = PrateleirasParaGravar()
         };
         var str = System.Text.Json.JsonSerializer.Serialize(arrumacao);
 

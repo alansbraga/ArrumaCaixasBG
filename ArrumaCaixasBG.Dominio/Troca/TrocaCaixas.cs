@@ -61,6 +61,9 @@ public static class TrocaCaixas
         var lista = new List<CandidatoTroca>();
         foreach (var prateleira in prateleiras)
         {
+            // Trocar duas caixas dentro da área "sem prateleira" não muda nada.
+            if (ReferenceEquals(prateleira, origem) && origem.SemLimite)
+                continue;
             foreach (var caixa in prateleira.Caixas)
             {
                 if (ReferenceEquals(prateleira, origem) && caixa.Nome == saindo.Nome)
@@ -98,6 +101,8 @@ public static class TrocaCaixas
         // Caixa que vem de fora: só o lugar da que sai precisa servir.
         if (entrandoLivre is not null)
         {
+            if (origem.SemLimite)
+                return new ResultadoTroca(true, "Cabe.", Substitui(origem, saindo, entrandoLivre));
             if (!TentarSubstituir(origem, new[] { (saindo, entrandoLivre) }, minApoio, tolerancia, out var nova, out var falha))
                 return Nao(entrandoLivre.Nome, saindo.Nome, falha);
             return new ResultadoTroca(true, "Cabe.", nova);
@@ -108,17 +113,28 @@ public static class TrocaCaixas
         // Mesma prateleira: as duas posições se influenciam, então são procuradas juntas.
         if (ReferenceEquals(origem, destino))
         {
+            if (origem.SemLimite)
+                return new ResultadoTroca(false, "As duas já estão na área sem prateleira.");
             if (!TentarSubstituir(origem, new[] { (saindo, (Caixa)entrando), (entrando, (Caixa)saindo) }, minApoio, tolerancia, out var nova, out var falha))
                 return Nao(entrando.Nome, saindo.Nome, falha, " (ou a outra no lugar dela)");
             return new ResultadoTroca(true, "Cabe nos dois lugares.", nova);
         }
 
-        if (!TentarSubstituir(origem, new[] { (saindo, (Caixa)entrando) }, minApoio, tolerancia, out var novaOrigem, out var f1))
+        // Na área "sem prateleira" não há limite: qualquer caixa cabe.
+        List<CaixaArrumada> novaOrigem, novaDestino;
+        if (origem.SemLimite)
+            novaOrigem = Substitui(origem, saindo, entrando);
+        else if (!TentarSubstituir(origem, new[] { (saindo, (Caixa)entrando) }, minApoio, tolerancia, out novaOrigem, out var f1))
             return Nao(entrando.Nome, saindo.Nome, f1);
-        if (!TentarSubstituir(destino!, new[] { (entrando, (Caixa)saindo) }, minApoio, tolerancia, out var novaDestino, out var f2))
+        if (destino!.SemLimite)
+            novaDestino = Substitui(destino, entrando, saindo);
+        else if (!TentarSubstituir(destino, new[] { (entrando, (Caixa)saindo) }, minApoio, tolerancia, out novaDestino, out var f2))
             return Nao(saindo.Nome, entrando.Nome, f2);
         return new ResultadoTroca(true, "Cabe nos dois lugares.", novaOrigem, novaDestino);
     }
+
+    private static List<CaixaArrumada> Substitui(Prateleira prateleira, CaixaArrumada saindo, Caixa entrando) =>
+        prateleira.Caixas.Select(c => c.Nome == saindo.Nome ? SemPrateleira.Nova(entrando) : c).ToList();
 
     /// <summary>Grava a troca avaliada nas prateleiras.</summary>
     public static void Aplicar(ResultadoTroca resultado, Prateleira origem, Prateleira? destino)
@@ -126,8 +142,14 @@ public static class TrocaCaixas
         if (!resultado.Possivel || resultado.NovaOrigem is null)
             throw new InvalidOperationException("Essa troca não é possível.");
         origem.SubstituiCaixas(resultado.NovaOrigem);
+        if (origem.SemLimite)
+            SemPrateleira.Reorganizar(origem);
         if (resultado.NovaDestino is not null && destino is not null)
+        {
             destino.SubstituiCaixas(resultado.NovaDestino);
+            if (destino.SemLimite)
+                SemPrateleira.Reorganizar(destino);
+        }
     }
 
     private static ResultadoTroca Nao(string entra, string sai, Falha falha, string complemento = "")
