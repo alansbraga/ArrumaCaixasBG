@@ -32,6 +32,16 @@ public class Prateleira : IEquatable<Prateleira>
         caixas.Clear();
         caixas.AddRange(novasCaixas);
     }
+    /// <summary>
+    /// Inverte a frente com o fundo: cada caixa vai para a posição espelhada no eixo Z (profundidade).
+    /// Os tamanhos e as alturas não mudam, então o apoio de uma caixa na outra continua o mesmo.
+    /// </summary>
+    public void InverterFrenteFundo()
+    {
+        foreach (var caixa in caixas)
+            caixa.Z = Math.Round(Profundidade - (caixa.Z + caixa.Comprimento), 3);
+    }
+
     public override string ToString()
     {
         return $"({Altura,6} x {Largura,6} x {Profundidade,6}) {Nome}";

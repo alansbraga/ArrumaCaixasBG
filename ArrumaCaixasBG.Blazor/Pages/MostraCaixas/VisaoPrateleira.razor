@@ -37,13 +37,21 @@ else
             &middot; @((1 - prateleira.VolumeNaoUtilizado / prateleira.Volume).ToString("P1")) do volume ocupado</span>
         }
     </RadzenText>
-    @if (PermitirTroca)
+    @if (PermitirTroca || (PermitirInverter && !prateleira.SemLimite))
     {
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
-            <RadzenButton Click=@Trocar Icon="swap_horiz" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
-                          Text=@(selecionada is null ? "Trocar caixa" : $"Trocar \"{selecionada.Nome}\"")
-                          Disabled=@(selecionada is null) />
-            @if (selecionada is null)
+            @if (PermitirTroca)
+            {
+                <RadzenButton Click=@Trocar Icon="swap_horiz" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                              Text=@(selecionada is null ? "Trocar caixa" : $"Trocar \"{selecionada.Nome}\"")
+                              Disabled=@(selecionada is null) />
+            }
+            @if (PermitirInverter && !prateleira.SemLimite)
+            {
+                <RadzenButton Click=@Inverter Icon="flip" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                              Text="Inverter frente e fundo" />
+            }
+            @if (PermitirTroca && selecionada is null)
             {
                 <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
                     Escolha uma caixa na lista ou clicando nela no 3D para trocá-la por outra.
@@ -77,6 +85,12 @@ else
 
     /// <summary>Mostra o botão para trocar a caixa escolhida por outra (as prateleiras mostradas são alteradas).</summary>
     [Parameter] public bool PermitirTroca { get; set; }
+
+    /// <summary>Mostra o botão que inverte a frente com o fundo da prateleira mostrada.</summary>
+    [Parameter] public bool PermitirInverter { get; set; }
+
+    /// <summary>Avisa depois que a prateleira foi invertida.</summary>
+    [Parameter] public EventCallback<Prateleira> Inverteu { get; set; }
 
     /// <summary>Caixas que estão fora de todas as prateleiras e também podem entrar numa troca.</summary>
     [Parameter] public IEnumerable<Caixa> CaixasLivres { get; set; } = Array.Empty<Caixa>();
@@ -162,6 +176,16 @@ else
     {
         selecionada = caixa;
         return Task.CompletedTask;
+    }
+
+    private async Task Inverter()
+    {
+        if (prateleira is null || prateleira.SemLimite)
+            return;
+        prateleira.InverterFrenteFundo();
+        CriaDadosTela();
+        await Inverteu.InvokeAsync(prateleira);
+        StateHasChanged();
     }
 
     private async Task Trocar()

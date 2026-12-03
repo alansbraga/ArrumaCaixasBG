@@ -29,7 +29,7 @@
                 <RadzenButton Click=@Gravar Icon="download" Text="Gravar arquivo" ButtonStyle="ButtonStyle.Success" />
                 @if (alterado)
                 {
-                    <span class="status-arquivo erro"><i class="rzi">edit</i> Há trocas ainda não gravadas</span>
+                    <span class="status-arquivo erro"><i class="rzi">edit</i> Há alterações ainda não gravadas</span>
                 }
             }
             @if (erro is not null)
@@ -40,7 +40,7 @@
     </RadzenCard>
 
     <RadzenCard>
-        <VisaoPrateleira Prateleiras=@prateleiras PermitirTroca="true" Trocou=@Trocou TextoVazio="Abra um arquivo de organização para começar."></VisaoPrateleira>
+        <VisaoPrateleira Prateleiras=@prateleiras PermitirTroca="true" PermitirInverter="true" Trocou=@Trocou Inverteu=@Inverteu TextoVazio="Abra um arquivo de organização para começar."></VisaoPrateleira>
     </RadzenCard>
 </RadzenStack>
 
@@ -53,6 +53,8 @@
     private bool alterado;
 
     private void Trocou(TrocaRealizada troca) => alterado = true;
+
+    private void Inverteu(Prateleira prateleira) => alterado = true;
 
     private Task Gravar()
     {
