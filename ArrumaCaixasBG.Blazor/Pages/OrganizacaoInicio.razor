@@ -1,54 +1,78 @@
 @using ArrumaCaixasBG.Blazor.Codigo
+@using ArrumaCaixasBG.DadosCSV
+@using ArrumaCaixasBG.Dominio
 
 <RadzenStack Gap="1.25rem" class="inicio">
     <div>
         <RadzenText TextStyle="TextStyle.H5" class="rz-mb-1">Início da organização</RadzenText>
         <RadzenText TextStyle="TextStyle.Body2" class="texto-suave">
-            Escolha os dois arquivos CSV (separados por ponto e vírgula) para começar.
+            Escolha os dois arquivos CSV para começar. Eles são conferidos assim que você os escolhe.
+            Se for a primeira vez, veja a página <a href="ajuda">Ajuda</a> ou baixe os modelos:
+            <a href="modelos/Prateleiras.csv" download>Prateleiras.csv</a> e
+            <a href="modelos/Caixas.csv" download>Caixas.csv</a>.
         </RadzenText>
     </div>
 
     <RadzenRow Gap="1.25rem">
         <RadzenColumn Size="12" SizeMD="6">
-            <RadzenCard Class=@("cartao-arquivo " + (prateleiras.Length > 0 ? "pronto" : ""))>
+            <RadzenCard Class=@("cartao-arquivo " + (lidoPrateleiras?.Valido == true ? "pronto" : ""))>
                 <RadzenStack Gap="0.75rem">
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
                         <i class="rzi cartao-icone">shelves</i>
                         <RadzenText TextStyle="TextStyle.H6" class="rz-m-0">Prateleiras</RadzenText>
                     </RadzenStack>
                     <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
-                        Colunas: <b>Nome, Altura, Largura, Profundidade, Ordem</b> (medidas em mm)
+                        Colunas: <b>Nome, Altura, Largura, Profundidade</b> e, se quiser, <b>Ordem</b> (medidas em mm)
                     </RadzenText>
-                    <InputFile accept=".csv,text/csv" OnChange="@SubiuPrateleiras" />
-                    <StatusArquivo Nome=@nomePrateleiras Tamanho=@prateleiras.Length />
+                    <InputFile accept=".csv,.txt,text/csv,text/plain" OnChange="@SubiuPrateleiras" />
+                    @if (lidoPrateleiras is not null)
+                    {
+                        <ResumoLeitura Arquivo=@nomePrateleiras Quantidade=@lidoPrateleiras.Itens.Count Unidade="prateleiras"
+                                       Erros=@lidoPrateleiras.Erros Avisos=@lidoPrateleiras.Avisos />
+                    }
+                    @if (erroPrateleiras is not null)
+                    {
+                        <ResumoLeitura Arquivo=@nomePrateleiras Quantidade="0" Unidade="prateleiras" Erros=@(new[] { erroPrateleiras }) Avisos=@(Array.Empty<string>()) />
+                    }
                 </RadzenStack>
             </RadzenCard>
         </RadzenColumn>
         <RadzenColumn Size="12" SizeMD="6">
-            <RadzenCard Class=@("cartao-arquivo " + (caixas.Length > 0 ? "pronto" : ""))>
+            <RadzenCard Class=@("cartao-arquivo " + (lidoCaixas?.Valido == true ? "pronto" : ""))>
                 <RadzenStack Gap="0.75rem">
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
                         <i class="rzi cartao-icone">inventory_2</i>
                         <RadzenText TextStyle="TextStyle.H6" class="rz-m-0">Caixas</RadzenText>
                     </RadzenStack>
                     <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
-                        Colunas: <b>Nome, Comprimento, Largura, Altura, Peso</b> (medidas em mm)
+                        Colunas: <b>Nome, Comprimento, Largura, Altura</b> e, se quiser, <b>Peso</b> (medidas em mm)
                     </RadzenText>
-                    <InputFile accept=".csv,text/csv" OnChange="@SubiuCaixas" />
-                    <StatusArquivo Nome=@nomeCaixas Tamanho=@caixas.Length />
+                    <InputFile accept=".csv,.txt,text/csv,text/plain" OnChange="@SubiuCaixas" />
+                    @if (lidoCaixas is not null)
+                    {
+                        <ResumoLeitura Arquivo=@nomeCaixas Quantidade=@lidoCaixas.Itens.Count Unidade="caixas"
+                                       Erros=@lidoCaixas.Erros Avisos=@lidoCaixas.Avisos />
+                    }
+                    @if (erroCaixas is not null)
+                    {
+                        <ResumoLeitura Arquivo=@nomeCaixas Quantidade="0" Unidade="caixas" Erros=@(new[] { erroCaixas }) Avisos=@(Array.Empty<string>()) />
+                    }
                 </RadzenStack>
             </RadzenCard>
         </RadzenColumn>
     </RadzenRow>
 
+    @foreach (var aviso in avisosConjunto)
+    {
+        <div class="status-arquivo aviso"><i class="rzi">warning</i> <span>@aviso</span></div>
+    }
+
     <div>
         <RadzenButton Click="ClicouIniciou" Icon="play_arrow" Text="Iniciar organização" Size="ButtonSize.Large"
-                      ButtonStyle="ButtonStyle.Primary" Disabled=@(prateleiras.Length == 0 || caixas.Length == 0) />
-        @if (prateleiras.Length == 0 || caixas.Length == 0)
+                      ButtonStyle="ButtonStyle.Primary" Disabled=@(!Pronto) />
+        @if (!Pronto)
         {
-            <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-ml-3">
-                Falta escolher @(prateleiras.Length == 0 && caixas.Length == 0 ? "os dois arquivos" : prateleiras.Length == 0 ? "o arquivo de prateleiras" : "o arquivo de caixas").
-            </RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-ml-3">@MotivoNaoPronto</RadzenText>
         }
     </div>
 </RadzenStack>
@@ -62,31 +86,93 @@
     private byte[] caixas = Array.Empty<byte>();
     private string nomePrateleiras = string.Empty;
     private string nomeCaixas = string.Empty;
+    private ResultadoLeitura<Prateleira>? lidoPrateleiras;
+    private ResultadoLeitura<Caixa>? lidoCaixas;
+    private string? erroPrateleiras;
+    private string? erroCaixas;
+    private IReadOnlyList<string> avisosConjunto = Array.Empty<string>();
 
     private const long TamanhoMaximo = 10 * 1024 * 1024;
 
-    private static async Task<byte[]> Ler(InputFileChangeEventArgs e)
+    private bool Pronto => lidoPrateleiras?.Valido == true && lidoCaixas?.Valido == true;
+
+    private string MotivoNaoPronto
     {
-        await using var stream = e.File.OpenReadStream(TamanhoMaximo);
-        using var memoria = new MemoryStream();
-        await stream.CopyToAsync(memoria);
-        return memoria.ToArray();
+        get
+        {
+            if (lidoPrateleiras is null && lidoCaixas is null)
+                return "Falta escolher os dois arquivos.";
+            if (lidoPrateleiras is null)
+                return "Falta escolher o arquivo de prateleiras.";
+            if (lidoCaixas is null)
+                return "Falta escolher o arquivo de caixas.";
+            return "Corrija os problemas indicados acima e escolha o arquivo de novo.";
+        }
+    }
+
+    /// <summary>Lê o arquivo escolhido; devolve nulo e a mensagem de erro se não foi possível lê-lo.</summary>
+    private static async Task<(byte[]? Bytes, string? Erro)> Ler(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            await using var stream = e.File.OpenReadStream(TamanhoMaximo);
+            using var memoria = new MemoryStream();
+            await stream.CopyToAsync(memoria);
+            return (memoria.ToArray(), null);
+        }
+        catch (IOException)
+        {
+            return (null, $"O arquivo \"{e.File.Name}\" é grande demais (o limite é {TamanhoMaximo / 1024 / 1024} MB). Confira se é mesmo o CSV certo.");
+        }
+        catch (Exception ex)
+        {
+            return (null, $"Não foi possível abrir o arquivo \"{e.File.Name}\": {ex.Message}");
+        }
     }
 
     private async Task SubiuPrateleiras(InputFileChangeEventArgs e)
     {
-        prateleiras = await Ler(e);
         nomePrateleiras = e.File.Name;
+        var (bytes, erro) = await Ler(e);
+        erroPrateleiras = erro;
+        lidoPrateleiras = null;
+        prateleiras = Array.Empty<byte>();
+        if (bytes is not null)
+        {
+            lidoPrateleiras = LeitorDados.LerPrateleiras(bytes);
+            if (lidoPrateleiras.Valido)
+                prateleiras = bytes;
+        }
+        AtualizaConjunto();
     }
 
     private async Task SubiuCaixas(InputFileChangeEventArgs e)
     {
-        caixas = await Ler(e);
         nomeCaixas = e.File.Name;
+        var (bytes, erro) = await Ler(e);
+        erroCaixas = erro;
+        lidoCaixas = null;
+        caixas = Array.Empty<byte>();
+        if (bytes is not null)
+        {
+            lidoCaixas = LeitorDados.LerCaixas(bytes);
+            if (lidoCaixas.Valido)
+                caixas = bytes;
+        }
+        AtualizaConjunto();
+    }
+
+    private void AtualizaConjunto()
+    {
+        avisosConjunto = Pronto
+            ? LeitorDados.ConferirConjunto(lidoPrateleiras!.Itens, lidoCaixas!.Itens)
+            : Array.Empty<string>();
     }
 
     private async Task ClicouIniciou()
     {
+        if (!Pronto)
+            return;
         await InicioRequisitado.InvokeAsync(new InicioOrganizacao()
         {
             Caixas = caixas,

@@ -1,36 +1,32 @@
-﻿using ArrumaCaixasBG.Dominio.Interfaces;
-using CsvHelper;
-using CsvHelper.Configuration;
-using Microsoft.Extensions.Options;
-using System.Globalization;
+using ArrumaCaixasBG.Dominio.Interfaces;
 
 namespace ArrumaCaixasBG.DadosCSV;
 
-internal abstract class RepositorioCSV<T, TInterno> : IRepositorio<T>
+internal abstract class RepositorioCSV<T> : IRepositorio<T>
 {
-    private readonly IOptions<ConfiguracaoCSV> configuracao;
     private readonly IOrigemDados origemDados;
 
-    protected RepositorioCSV(IOptions<ConfiguracaoCSV> configuracao, IOrigemDados origemDados)
+    protected RepositorioCSV(IOrigemDados origemDados)
     {
-        this.configuracao = configuracao;
         this.origemDados = origemDados;
     }
 
     protected abstract string NomeArquivo();
-    protected abstract T Converter(TInterno registroInterno);
-
+    protected abstract ResultadoLeitura<T> Ler(byte[] conteudo);
 
     public IEnumerable<T> LerTodos()
     {
-        var cultura = CultureInfo.GetCultureInfo(configuracao.Value.FormatoDados);
-        using var stream = origemDados.LerDados(NomeArquivo());
-        using var reader = new StreamReader(stream);
-        using var csv = new CsvReader(reader, new CsvConfiguration(cultura)
+        byte[] conteudo;
+        using (var stream = origemDados.LerDados(NomeArquivo()))
+        using (var memoria = new MemoryStream())
         {
-            Delimiter = configuracao.Value.Separador
-        });
-        var registros = csv.GetRecords<TInterno>().ToList();
-        return registros.Select(Converter);
+            stream.CopyTo(memoria);
+            conteudo = memoria.ToArray();
+        }
+
+        var resultado = Ler(conteudo);
+        if (!resultado.Valido)
+            throw new DadosCsvException(NomeArquivo(), resultado.Erros);
+        return resultado.Itens;
     }
 }

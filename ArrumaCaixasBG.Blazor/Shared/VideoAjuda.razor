@@ -1,0 +1,31 @@
+@inject HttpClient Http
+@* Mostra um vídeo de ajuda só se o arquivo existir em wwwroot (ex.: wwwroot/ajuda/como-usar.mp4). Sem o arquivo, não aparece nada. *@
+@if (existe)
+{
+    <section class="ajuda-video">
+        <h2>@Titulo</h2>
+        <video controls preload="metadata" src="@Arquivo"></video>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Arquivo { get; set; } = string.Empty;
+    [Parameter] public string Titulo { get; set; } = "Vídeo";
+
+    private bool existe;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // O servidor devolve a página inicial (HTML) quando o arquivo não existe, então confere o tipo.
+            using var resposta = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Head, Arquivo));
+            existe = resposta.IsSuccessStatusCode
+                     && resposta.Content.Headers.ContentType?.MediaType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
+        }
+        catch (Exception)
+        {
+            existe = false;
+        }
+    }
+}

@@ -406,12 +406,16 @@ else
         catch (Exception ex)
         {
             inicou = false;
+            // Os arquivos já são conferidos na escolha; isto é só uma rede de segurança.
+            var detalhe = ex is DadosCsvException csv
+                ? $"{csv.Arquivo}: {string.Join(" ", csv.Problemas)}"
+                : $"Confira os arquivos escolhidos e tente de novo. {ex.Message}";
             Notificacao.Notify(new NotificationMessage
             {
                 Severity = NotificationSeverity.Error,
                 Summary = "Não foi possível ler os arquivos",
-                Detail = $"Confira o separador (;), os nomes das colunas e o formato dos números. {ex.Message}",
-                Duration = 10000
+                Detail = detalhe,
+                Duration = 15000
             });
         }
         await Task.CompletedTask;

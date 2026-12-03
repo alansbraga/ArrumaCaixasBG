@@ -1,0 +1,10 @@
+@* Imagem da página de ajuda. As imagens ficam em wwwroot/ajuda. *@
+<figure class="ajuda-figura">
+    <img src="@Arquivo" alt="@Legenda" loading="lazy" />
+    <figcaption>@Legenda</figcaption>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public string Arquivo { get; set; } = string.Empty;
+    [Parameter] public string Legenda { get; set; } = string.Empty;
+}

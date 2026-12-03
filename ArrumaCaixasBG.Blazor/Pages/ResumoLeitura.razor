@@ -1,0 +1,40 @@
+@* Mostra o resultado da conferência de um arquivo: quantos itens foram lidos, o que impede o uso (erros) e o que merece conferência (avisos). *@
+@if (Erros.Count > 0)
+{
+    <div class="problemas erro" role="alert">
+        <div class="problemas-titulo"><i class="rzi">error</i> Não foi possível usar @(string.IsNullOrEmpty(Arquivo) ? "este arquivo" : $"\"{Arquivo}\"")</div>
+        <ul>
+            @foreach (var erro in Erros)
+            {
+                <li>@erro</li>
+            }
+        </ul>
+    </div>
+}
+else
+{
+    <div class="status-arquivo ok">
+        <i class="rzi">check_circle</i>
+        <span><b>@Arquivo</b> &middot; @Quantidade @Unidade lidas</span>
+    </div>
+}
+@if (Avisos.Count > 0)
+{
+    <div class="problemas aviso">
+        <div class="problemas-titulo"><i class="rzi">warning</i> Confira</div>
+        <ul>
+            @foreach (var aviso in Avisos)
+            {
+                <li>@aviso</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter] public string Arquivo { get; set; } = string.Empty;
+    [Parameter] public int Quantidade { get; set; }
+    [Parameter] public string Unidade { get; set; } = string.Empty;
+    [Parameter] public IReadOnlyList<string> Erros { get; set; } = Array.Empty<string>();
+    [Parameter] public IReadOnlyList<string> Avisos { get; set; } = Array.Empty<string>();
+}

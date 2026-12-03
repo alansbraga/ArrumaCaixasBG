@@ -1,0 +1,158 @@
+@page "/ajuda"
+@inject HttpClient Http
+
+<article class="ajuda">
+    <RadzenText TextStyle="TextStyle.H4" class="rz-mb-1">Ajuda</RadzenText>
+    <RadzenText TextStyle="TextStyle.Body1" class="texto-suave">
+        Este programa organiza as caixas dos seus jogos de tabuleiro nas prateleiras, sem deixar caixa
+        sem apoio, e ajuda a refinar o resultado depois. Tudo roda no seu navegador: os arquivos
+        que você escolhe <b>não são enviados</b> para nenhum servidor.
+    </RadzenText>
+
+    <nav class="ajuda-indice">
+        <a href="ajuda#preparar">1. Preparar os arquivos</a>
+        <a href="ajuda#organizar">2. Organizar</a>
+        <a href="ajuda#refinar">3. Refinar e gravar</a>
+        <a href="ajuda#visualizar">4. Visualizar depois</a>
+        <a href="ajuda#problemas">5. Problemas comuns</a>
+    </nav>
+
+    <VideoAjuda Arquivo="ajuda/como-usar.mp4" Titulo="Vídeo: como usar" />
+
+    <h2 id="preparar">1. Preparar os arquivos</h2>
+    <p>
+        São dois arquivos <b>CSV</b> (texto com colunas separadas por ponto e vírgula): um com as
+        prateleiras e outro com as caixas. Todas as medidas são em <b>milímetros</b>.
+        Baixe os modelos e substitua pelos seus dados:
+        <a href="modelos/Prateleiras.csv" download>Prateleiras.csv</a> e
+        <a href="modelos/Caixas.csv" download>Caixas.csv</a>.
+    </p>
+
+    <div class="ajuda-tabelas">
+        <table>
+            <caption>Prateleiras</caption>
+            <thead><tr><th>Coluna</th><th>O que é</th></tr></thead>
+            <tbody>
+                <tr><td><b>Nome</b></td><td>Nome da prateleira (não pode repetir)</td></tr>
+                <tr><td><b>Altura</b></td><td>Espaço livre na vertical, em mm</td></tr>
+                <tr><td><b>Largura</b></td><td>Espaço livre de um lado ao outro, em mm</td></tr>
+                <tr><td><b>Profundidade</b></td><td>Espaço livre da frente ao fundo, em mm</td></tr>
+                <tr><td>Ordem <i>(opcional)</i></td><td>Número para ordenar as prateleiras</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <caption>Caixas</caption>
+            <thead><tr><th>Coluna</th><th>O que é</th></tr></thead>
+            <tbody>
+                <tr><td><b>Nome</b></td><td>Nome do jogo (não pode repetir)</td></tr>
+                <tr><td><b>Comprimento</b></td><td>Medida maior da caixa, em mm</td></tr>
+                <tr><td><b>Largura</b></td><td>Outra medida da caixa, em mm</td></tr>
+                <tr><td><b>Altura</b></td><td>Espessura (altura com a caixa deitada), em mm</td></tr>
+                <tr><td>Peso <i>(opcional)</i></td><td>Peso em kg</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="ajuda-dica">
+        <b>Vindo do Excel?</b> Use <i>Arquivo &gt; Salvar como</i> e escolha <b>CSV UTF-8</b> (ou CSV).
+        O programa aceita ponto e vírgula, vírgula ou tabulação como separador e números como
+        <code>12,5</code> ou <code>12.5</code>. Se os acentos saírem errados, salve como CSV UTF-8.
+    </div>
+
+    <h2 id="organizar">2. Organizar</h2>
+    <ol>
+        <li>Abra a tela <b>Organizar</b> e escolha os dois arquivos. Cada um é conferido na hora:
+            você vê quantas linhas foram lidas, e o que está errado, com a linha e a coluna.</li>
+        <li>Clique em <b>Iniciar organização</b>.</li>
+        <li>Escolha o que organizar: quais prateleiras, quais caixas e quais algoritmos.
+            Depois clique em <b>Organizar selecionados</b> e espere o fim (dá para cancelar).</li>
+        <li>A tabela mostra o <b>aproveitamento</b> de cada combinação. Clique numa linha para ver
+            a prateleira em 3D e, se gostar, clique em <b>Usar esta organização</b>.</li>
+        <li>As caixas usadas saem da lista. Repita com as prateleiras e as caixas que sobraram.</li>
+    </ol>
+    <Figura Arquivo="ajuda/01-inicio.jpg" Legenda="Escolha dos arquivos: cada um é conferido assim que é escolhido." />
+    <Figura Arquivo="ajuda/02-erro.jpg" Legenda="Se algo estiver errado, a mensagem diz a linha e a coluna do problema." />
+    <Figura Arquivo="ajuda/03-resultados.jpg" Legenda="Resultados: clique numa linha para ver a prateleira em 3D e use a melhor." />
+    <div class="ajuda-dica">
+        <b>Tempo:</b> os algoritmos <i>Sardine</i> usam um tempo máximo por prateleira (campo em segundos
+        no painel). Quanto maior, mais chance de achar um arranjo melhor, mas mais demora.
+        O algoritmo <i>Estável</i> é rápido e garante que nenhuma caixa fique sem apoio.
+    </div>
+
+    <h2 id="refinar">3. Refinar e gravar</h2>
+    <p>Na aba <b>Organizadas</b> você mexe no que já foi escolhido:</p>
+    <ul>
+        <li><b>Trocar caixa:</b> escolha uma caixa (na lista ou clicando nela no 3D) e depois
+            <i>Trocar</i>. O programa mostra só as caixas que cabem no lugar dela, e a outra também
+            precisa caber no lugar desta. Caixas fora das prateleiras só precisam caber no lugar
+            da que sai. Serve para deixar os jogos mais usados num lugar de fácil acesso.</li>
+        <li><b>Inverter frente e fundo:</b> espelha as caixas da prateleira sem mudar os tamanhos.
+            Útil quando as caixas pequenas ficam na frente e podem cair: elas vão para o fundo,
+            junto à parede.</li>
+        <li><b>Excluir esta organização:</b> desfaz a prateleira aberta. Ela e as caixas dela voltam
+            a poder ser organizadas.</li>
+        <li><b>Gravar arquivo:</b> baixa um arquivo <code>Arrumacao….json</code> com tudo. As caixas que
+            sobraram ficam numa área chamada <b>Sem Prateleira</b>, para poder trocá-las e procurá-las depois.</li>
+    </ul>
+    <Figura Arquivo="ajuda/04-organizadas.jpg" Legenda="Aba Organizadas: trocar caixas, inverter frente e fundo, excluir e gravar." />
+    <Figura Arquivo="ajuda/05-troca.jpg" Legenda="Troca: a lista mostra só as caixas que cabem; as outras mostram o motivo." />
+
+    <h2 id="visualizar">4. Visualizar depois</h2>
+    <p>
+        Na tela <b>Visualizar</b>, abra o arquivo <code>Arrumacao….json</code> gravado antes para ver as prateleiras
+        em 3D, procurar em que prateleira está uma caixa (<i>Procurar caixa</i>) e continuar trocando ou invertendo.
+        Depois de qualquer alteração, clique em <b>Gravar arquivo</b>: o aviso “alterações ainda não gravadas”
+        some quando o arquivo é baixado.
+    </p>
+    <Figura Arquivo="ajuda/06-visualizar.jpg" Legenda="Visualizar: prateleiras em 3D, com troca, inversão e gravação." />
+    <div class="ajuda-dica">
+        No 3D, o botão esquerdo gira, o direito move e a roda do mouse dá zoom. Clique numa caixa para ver o nome.
+    </div>
+
+    <h2 id="problemas">5. Problemas comuns</h2>
+    <table class="ajuda-problemas">
+        <thead><tr><th>Mensagem</th><th>O que fazer</th></tr></thead>
+        <tbody>
+            <tr>
+                <td>Faltam as colunas …</td>
+                <td>A primeira linha do arquivo precisa ser o cabeçalho com os nomes das colunas, como nos modelos.</td>
+            </tr>
+            <tr>
+                <td>… tem “abc”, que não é um número</td>
+                <td>Corrija a célula indicada (linha e coluna estão na mensagem). Use só números: <code>270</code> ou <code>12,5</code>.</td>
+            </tr>
+            <tr>
+                <td>… está vazia / precisa ser maior que zero</td>
+                <td>Toda medida precisa ser preenchida e maior que zero.</td>
+            </tr>
+            <tr>
+                <td>Já existe uma caixa chamada …</td>
+                <td>Cada nome só pode aparecer uma vez. Diferencie os nomes (por exemplo, “Catan 2015” e “Catan 2020”).</td>
+            </tr>
+            <tr>
+                <td>Parece uma planilha do Excel (.xlsx)</td>
+                <td>Salve a planilha como CSV (Arquivo &gt; Salvar como &gt; CSV UTF-8) e escolha o arquivo salvo.</td>
+            </tr>
+            <tr>
+                <td>Parece um JSON</td>
+                <td>Esse arquivo é uma organização gravada. Abra-o na tela <b>Visualizar</b>. Aqui é preciso um CSV.</td>
+            </tr>
+            <tr>
+                <td>Confira se as medidas estão em milímetros</td>
+                <td>Um aviso, não um erro. Se as medidas estiverem em centímetros, multiplique por 10.</td>
+            </tr>
+            <tr>
+                <td>… não cabem em nenhuma prateleira</td>
+                <td>Um aviso: essas caixas não vão entrar em nenhuma prateleira, mesmo giradas. Confira as medidas.</td>
+            </tr>
+            <tr>
+                <td>Os acentos aparecem errados</td>
+                <td>Salve o CSV como <b>UTF-8</b>.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p class="texto-suave">
+        Não achou o que precisava? Anote a mensagem de erro exibida e o trecho do arquivo onde ela aponta.
+    </p>
+</article>

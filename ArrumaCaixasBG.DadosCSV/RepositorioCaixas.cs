@@ -1,29 +1,15 @@
-﻿using ArrumaCaixasBG.Dominio;
+using ArrumaCaixasBG.Dominio;
 using ArrumaCaixasBG.Dominio.Interfaces;
-using Microsoft.Extensions.Options;
 
 namespace ArrumaCaixasBG.DadosCSV;
 
-internal class RepositorioCaixas : RepositorioCSV<Caixa, CaixaInterna>, IRepositorioCaixas
+internal class RepositorioCaixas : RepositorioCSV<Caixa>, IRepositorioCaixas
 {
-    public RepositorioCaixas(IOptions<ConfiguracaoCSV> configuracao, IOrigemDados origem) : base(configuracao, origem)
+    public RepositorioCaixas(IOrigemDados origem) : base(origem)
     {
     }
 
-    protected override Caixa Converter(CaixaInterna registroInterno)
-    {
-        return new Caixa
-        {
-            Altura = registroInterno.Altura ?? 0,
-            Comprimento = registroInterno.Comprimento ?? 0,
-            Largura = registroInterno.Largura ?? 0,
-            Nome = registroInterno.Nome,
-            Peso = registroInterno.Peso ?? 0
-        };
-    }
+    protected override ResultadoLeitura<Caixa> Ler(byte[] conteudo) => LeitorDados.LerCaixas(conteudo);
 
-    protected override string NomeArquivo()
-    {
-        return Constantes.IdCaixas;
-    }
+    protected override string NomeArquivo() => Constantes.IdCaixas;
 }
