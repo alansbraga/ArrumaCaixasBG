@@ -16,3 +16,7 @@
     "FormatoDados": "en-US"
   }
 ``` 
+
+## Propagandas
+
+Como ligar as propagandas e o que falta para monetizar: [docs/Propagandas.md](docs/Propagandas.md).
