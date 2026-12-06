@@ -59,6 +59,68 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
 
     }
 
+    public void IniciarDeArquivo(IEnumerable<Prateleira> prateleirasDoArquivo)
+    {
+        caixas.Clear();
+        originais.Clear();
+        organizadas.Clear();
+        vazias.Clear();
+        prateleiras.Clear();
+
+        foreach (var prateleira in prateleirasDoArquivo)
+        {
+            if (prateleira.SemLimite || prateleira.Nome == SemPrateleira.Nome)
+            {
+                foreach (var c in prateleira.Caixas)
+                    AdicionaDisponivel(c);
+            }
+            else if (prateleira.Caixas.Any())
+            {
+                organizadas.Add(prateleira);
+                foreach (var c in prateleira.Caixas)
+                    originais.TryAdd(c.Nome, ComoCaixa(c));
+            }
+            else
+                prateleiras.Add(prateleira);
+        }
+        prateleiras.Sort((a, b) => a.Ordem.CompareTo(b.Ordem));
+    }
+
+    private static Caixa ComoCaixa(Caixa c) => new()
+    {
+        Nome = c.Nome,
+        Peso = c.Peso,
+        Largura = c.Largura,
+        Altura = c.Altura,
+        Comprimento = c.Comprimento
+    };
+
+    private void AdicionaDisponivel(Caixa c)
+    {
+        if (caixas.Any(x => x.Nome == c.Nome))
+            return;
+        var caixa = ComoCaixa(c);
+        caixas.Add(caixa);
+        originais.TryAdd(caixa.Nome, caixa);
+    }
+
+    public bool ExcluirCaixa(string nome, bool definitivamente)
+    {
+        var prateleira = organizadas.FirstOrDefault(p => p.Caixas.Any(c => c.Nome == nome));
+        if (prateleira is null)
+            return false;
+        prateleira.SubstituiCaixas(prateleira.Caixas.Where(c => c.Nome != nome));
+        if (definitivamente)
+        {
+            originais.Remove(nome);
+        }
+        else if (originais.TryGetValue(nome, out var original) && !caixas.Any(c => c.Nome == nome))
+        {
+            caixas.Add(original);
+        }
+        return true;
+    }
+
     public async Task<IEnumerable<ResultadoOrganizacao>> OrganizarAsync(
         IEnumerable<ISolucaoOrganizador> solucoesLocal,
         IEnumerable<Prateleira> prateleirasLocal,

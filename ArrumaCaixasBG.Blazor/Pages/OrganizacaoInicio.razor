@@ -13,6 +13,52 @@
         </RadzenText>
     </div>
 
+    <RadzenSelectBar @bind-Value=@modo TValue="int" Size="ButtonSize.Medium">
+        <Items>
+            <RadzenSelectBarItem Text="A partir de CSV" Value="1" />
+            <RadzenSelectBarItem Text="A partir de arquivo gravado" Value="2" />
+        </Items>
+    </RadzenSelectBar>
+
+    @if (modo == 2)
+    {
+        <RadzenCard Class=@("cartao-arquivo " + (gravado is not null ? "pronto" : ""))>
+            <RadzenStack Gap="0.75rem">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                    <i class="rzi cartao-icone">folder_open</i>
+                    <RadzenText TextStyle="TextStyle.H6" class="rz-m-0">Arquivo de organização</RadzenText>
+                </RadzenStack>
+                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
+                    Escolha um <b>Arrumacao*.json</b> gravado antes. As prateleiras com caixas vão para a aba
+                    <b>Organizadas</b>; as caixas da área &ldquo;Sem Prateleira&rdquo; ficam disponíveis para organizar.
+                </RadzenText>
+                <InputFile accept=".json,application/json" OnChange="@SubiuGravado" />
+                @if (gravado is not null)
+                {
+                    <div class="status-arquivo ok">
+                        <i class="rzi">check_circle</i>
+                        <span><b>@nomeGravado</b> &middot; @gravado.Count(p => !p.SemLimite && p.Caixas.Any()) prateleiras organizadas
+                            &middot; @gravado.Count(p => !p.SemLimite && !p.Caixas.Any()) livres
+                            &middot; @gravado.Where(p => p.SemLimite).Sum(p => p.Caixas.Count()) caixas sem prateleira</span>
+                    </div>
+                }
+                @if (erroGravado is not null)
+                {
+                    <div class="status-arquivo erro"><i class="rzi">error</i> <span>@erroGravado</span></div>
+                }
+            </RadzenStack>
+        </RadzenCard>
+        <div>
+            <RadzenButton Click="ClicouIniciouGravado" Icon="play_arrow" Text="Iniciar organização" Size="ButtonSize.Large"
+                          ButtonStyle="ButtonStyle.Primary" Disabled=@(gravado is null) />
+            @if (gravado is null)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-ml-3">Falta escolher o arquivo.</RadzenText>
+            }
+        </div>
+    }
+    else
+    {
     <RadzenRow Gap="1.25rem">
         <RadzenColumn Size="12" SizeMD="6">
             <RadzenCard Class=@("cartao-arquivo " + (lidoPrateleiras?.Valido == true ? "pronto" : ""))>
@@ -61,7 +107,10 @@
             </RadzenCard>
         </RadzenColumn>
     </RadzenRow>
+    }
 
+    @if (modo == 1)
+    {
     @foreach (var aviso in avisosConjunto)
     {
         <div class="status-arquivo aviso"><i class="rzi">warning</i> <span>@aviso</span></div>
@@ -75,12 +124,18 @@
             <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-ml-3">@MotivoNaoPronto</RadzenText>
         }
     </div>
+    }
 </RadzenStack>
 
 @code {
 
     [Parameter]
     public EventCallback<InicioOrganizacao> InicioRequisitado { get; set; }
+
+    private int modo = 1;
+    private IReadOnlyList<Prateleira>? gravado;
+    private string nomeGravado = string.Empty;
+    private string? erroGravado;
 
     private byte[] prateleiras = Array.Empty<byte>();
     private byte[] caixas = Array.Empty<byte>();
@@ -167,6 +222,40 @@
         avisosConjunto = Pronto
             ? LeitorDados.ConferirConjunto(lidoPrateleiras!.Itens, lidoCaixas!.Itens)
             : Array.Empty<string>();
+    }
+
+    private async Task SubiuGravado(InputFileChangeEventArgs e)
+    {
+        gravado = null;
+        erroGravado = null;
+        nomeGravado = e.File.Name;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(20 * 1024 * 1024);
+            using var leitor = new StreamReader(stream);
+            var arrumacao = Uteis.CriaArrumacao(await leitor.ReadToEndAsync());
+            var lista = arrumacao?.Prateleiras?.ToList();
+            if (lista is null || lista.Count == 0)
+                throw new InvalidOperationException("O arquivo não tem nenhuma prateleira.");
+            var repetido = lista.GroupBy(p => p.Nome).FirstOrDefault(g => g.Count() > 1);
+            if (repetido is not null)
+                throw new InvalidOperationException($"Há mais de uma prateleira chamada \"{repetido.Key}\".");
+            var caixaRepetida = lista.SelectMany(p => p.Caixas).GroupBy(c => c.Nome).FirstOrDefault(g => g.Count() > 1);
+            if (caixaRepetida is not null)
+                throw new InvalidOperationException($"A caixa \"{caixaRepetida.Key}\" aparece mais de uma vez.");
+            gravado = lista;
+        }
+        catch (Exception ex)
+        {
+            erroGravado = $"Não foi possível ler \"{e.File.Name}\": {ex.Message}";
+        }
+    }
+
+    private async Task ClicouIniciouGravado()
+    {
+        if (gravado is null)
+            return;
+        await InicioRequisitado.InvokeAsync(new InicioOrganizacao() { PrateleirasGravadas = gravado });
     }
 
     private async Task ClicouIniciou()

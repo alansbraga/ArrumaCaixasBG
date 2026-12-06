@@ -1,5 +1,6 @@
 @using ArrumaCaixasBG.Dominio
 @using ArrumaCaixasBG.Dominio.Troca
+@using ArrumaCaixasBG.Blazor.Codigo
 @using Blazor3D.Core
 @inject CaixasTelaServico Servico
 @inject DialogService DialogService
@@ -37,13 +38,19 @@ else
             &middot; @((1 - prateleira.VolumeNaoUtilizado / prateleira.Volume).ToString("P1")) do volume ocupado</span>
         }
     </RadzenText>
-    @if (PermitirTroca || (PermitirInverter && !prateleira.SemLimite))
+    @if (PermitirTroca || ((PermitirInverter || PermitirExcluirCaixa) && !prateleira.SemLimite))
     {
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mb-2">
             @if (PermitirTroca)
             {
                 <RadzenButton Click=@Trocar Icon="swap_horiz" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                               Text=@(selecionada is null ? "Trocar caixa" : $"Trocar \"{selecionada.Nome}\"")
+                              Disabled=@(selecionada is null) />
+            }
+            @if (PermitirExcluirCaixa && !prateleira.SemLimite)
+            {
+                <RadzenButton Click=@ExcluirCaixa Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small"
+                              Text=@(selecionada is null ? "Excluir caixa" : $"Excluir \"{selecionada.Nome}\"")
                               Disabled=@(selecionada is null) />
             }
             @if (PermitirInverter && !prateleira.SemLimite)
@@ -88,6 +95,12 @@ else
 
     /// <summary>Mostra o botão que inverte a frente com o fundo da prateleira mostrada.</summary>
     [Parameter] public bool PermitirInverter { get; set; }
+
+    /// <summary>Mostra o botão que exclui a caixa escolhida da prateleira (definitivamente ou só para as disponíveis).</summary>
+    [Parameter] public bool PermitirExcluirCaixa { get; set; }
+
+    /// <summary>Avisa a exclusão escolhida; quem recebe tira a caixa da prateleira mostrada.</summary>
+    [Parameter] public EventCallback<ExclusaoCaixa> ExcluiuCaixa { get; set; }
 
     /// <summary>Avisa depois que a prateleira foi invertida.</summary>
     [Parameter] public EventCallback<Prateleira> Inverteu { get; set; }
@@ -214,6 +227,39 @@ else
         var onde = candidato.EstaFora ? "saiu das prateleiras" : $"foi para {candidato.Prateleira!.Nome}";
         Notificacao.Notify(NotificationSeverity.Success, "Troca feita", $"\"{candidato.Nome}\" entrou em {origem.Nome}; \"{saindo.Nome}\" {onde}.");
         await Trocou.InvokeAsync(new TrocaRealizada(saindo.Nome, candidato.Nome, candidato.EstaFora));
+        StateHasChanged();
+    }
+
+    private async Task ExcluirCaixa()
+    {
+        if (prateleira is null || selecionada is null)
+            return;
+
+        var nome = selecionada.Nome;
+        // 0 = cancelar, 1 = enviar para as disponíveis, 2 = excluir definitivamente
+        object? resposta = await DialogService.OpenAsync($"Excluir \"{nome}\"", ds =>
+            @<RadzenStack Gap="1rem">
+                <RadzenText TextStyle="TextStyle.Body1">
+                    O que fazer com a caixa <b>@nome</b>, que está em <b>@prateleira.Nome</b>?
+                </RadzenText>
+                <RadzenText TextStyle="TextStyle.Body2" class="texto-suave">
+                    <b>Enviar para as disponíveis</b> deixa a caixa livre para ser organizada de novo.
+                    <b>Excluir definitivamente</b> a tira de vez: ela não aparece mais nem no arquivo gravado.
+                </RadzenText>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                    <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="() => ds.Close(0)" />
+                    <RadzenButton Text="Enviar para as disponíveis" Icon="inventory_2" ButtonStyle="ButtonStyle.Secondary" Click="() => ds.Close(1)" />
+                    <RadzenButton Text="Excluir definitivamente" Icon="delete_forever" ButtonStyle="ButtonStyle.Danger" Click="() => ds.Close(2)" />
+                </RadzenStack>
+            </RadzenStack>,
+            new DialogOptions { Width = "34rem" });
+
+        var escolha = resposta is int valor ? valor : 0;
+        if (escolha is not (1 or 2))
+            return;
+
+        await ExcluiuCaixa.InvokeAsync(new ExclusaoCaixa(nome, escolha == 2));
+        CriaDadosTela();
         StateHasChanged();
     }
 

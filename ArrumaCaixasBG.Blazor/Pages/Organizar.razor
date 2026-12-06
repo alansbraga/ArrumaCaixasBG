@@ -176,6 +176,8 @@ else
                                      MostrarSelecao=@(visao == 2)
                                      PermitirTroca=@(visao == 2)
                                      PermitirInverter="true"
+                                     PermitirExcluirCaixa=@(visao == 2)
+                                     ExcluiuCaixa=@ExcluiuCaixa
                                      CaixasLivres=@caixas
                                      Trocou=@Trocou
                                      PrateleiraMudou=@(p => prateleiraMostrada = p)
@@ -376,6 +378,21 @@ else
         caixasSelecionadas = caixas.Where(c => escolhidas.Contains(c.Nome)).ToList();
     }
 
+    private void ExcluiuCaixa(ExclusaoCaixa exclusao)
+    {
+        if (!organizador.ExcluirCaixa(exclusao.Nome, exclusao.Definitivamente))
+            return;
+        // Se foi para as disponíveis, volta já marcada para a próxima organização.
+        var escolhidas = caixasSelecionadas.Select(c => c.Nome).ToHashSet();
+        if (!exclusao.Definitivamente)
+            escolhidas.Add(exclusao.Nome);
+        caixas.Clear();
+        caixas.AddRange(organizador.CaixasDisponiveis().OrderBy(c => c.Nome));
+        caixasSelecionadas = caixas.Where(c => escolhidas.Contains(c.Nome)).ToList();
+        Notificacao.Notify(NotificationSeverity.Info, "Caixa excluída",
+            exclusao.Definitivamente ? $"\"{exclusao.Nome}\" foi excluída definitivamente." : $"\"{exclusao.Nome}\" voltou para as caixas disponíveis.");
+    }
+
     private Task Salvar()
     {
         var nome = $"Arrumacao{DateTime.Now:yyyy-MM-dd-HH_mm_ss}.json";
@@ -397,9 +414,14 @@ else
     {
         try
         {
-            OrigemDados.DefineCaixas(arg.Caixas);
-            OrigemDados.DefinePrateleiras(arg.Prateleiras);
-            organizador.Iniciar();
+            if (arg.PrateleirasGravadas is not null)
+                organizador.IniciarDeArquivo(arg.PrateleirasGravadas);
+            else
+            {
+                OrigemDados.DefineCaixas(arg.Caixas);
+                OrigemDados.DefinePrateleiras(arg.Prateleiras);
+                organizador.Iniciar();
+            }
             inicou = true;
             ArrumarTela();
         }

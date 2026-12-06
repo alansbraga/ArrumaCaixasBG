@@ -8,6 +8,12 @@ public interface IOrganizacaoInterativa
     IEnumerable<Prateleira> PrateleirasOrganizadas();
 
     void Iniciar();
+
+    /// <summary>
+    /// Começa a partir de uma organização já gravada: as caixas da área "Sem Prateleira" ficam disponíveis,
+    /// as prateleiras com caixas vão para as organizadas e as prateleiras vazias ficam livres.
+    /// </summary>
+    void IniciarDeArquivo(IEnumerable<Prateleira> prateleirasDoArquivo);
     Task<IEnumerable<ResultadoOrganizacao>> OrganizarAsync(IEnumerable<ISolucaoOrganizador> solucoesLocal,
         IEnumerable<Prateleira> prateleirasLocal,
         IEnumerable<Caixa> caixasLocal,
@@ -24,4 +30,10 @@ public interface IOrganizacaoInterativa
     /// <paramref name="nomeQueEntrou"/>, que estava sem prateleira: a primeira volta para as disponíveis e a segunda deixa de estar.
     /// </summary>
     void TrocarPorCaixaDisponivel(string nomeQueSaiu, string nomeQueEntrou);
+
+    /// <summary>
+    /// Tira a caixa de uma prateleira organizada. Se <paramref name="definitivamente"/> for falso ela volta para as
+    /// disponíveis; senão deixa de existir nesta sessão. Devolve falso se a caixa não está em nenhuma organizada.
+    /// </summary>
+    bool ExcluirCaixa(string nome, bool definitivamente);
 }
