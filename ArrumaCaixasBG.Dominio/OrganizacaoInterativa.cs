@@ -104,6 +104,25 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
         originais.TryAdd(caixa.Nome, caixa);
     }
 
+    public void PreencherEspaco(Prateleira destino, Prateleira resultado, EspacoVazio espaco)
+    {
+        var organizada = organizadas.Single(p => p.Equals(destino));
+        var novas = resultado.Caixas.Select(c => new CaixaArrumada
+        {
+            Nome = c.Nome,
+            Peso = c.Peso,
+            Largura = c.Largura,
+            Altura = c.Altura,
+            Comprimento = c.Comprimento,
+            X = c.X + espaco.X,
+            Y = c.Y + espaco.Y,
+            Z = c.Z + espaco.Z
+        }).ToList();
+        foreach (var nova in novas)
+            caixas.RemoveAll(c => c.Nome == nova.Nome);
+        organizada.SubstituiCaixas(organizada.Caixas.Concat(novas));
+    }
+
     public bool ExcluirCaixa(string nome, bool definitivamente)
     {
         var prateleira = organizadas.FirstOrDefault(p => p.Caixas.Any(c => c.Nome == nome));

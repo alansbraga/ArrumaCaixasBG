@@ -36,4 +36,10 @@ public interface IOrganizacaoInterativa
     /// disponíveis; senão deixa de existir nesta sessão. Devolve falso se a caixa não está em nenhuma organizada.
     /// </summary>
     bool ExcluirCaixa(string nome, bool definitivamente);
+
+    /// <summary>
+    /// Põe numa prateleira organizada as caixas de <paramref name="resultado"/>, que foi arrumada numa prateleira virtual
+    /// do tamanho de <paramref name="espaco"/>. As caixas saem das disponíveis e suas posições são deslocadas para o espaço.
+    /// </summary>
+    void PreencherEspaco(Prateleira destino, Prateleira resultado, EspacoVazio espaco);
 }

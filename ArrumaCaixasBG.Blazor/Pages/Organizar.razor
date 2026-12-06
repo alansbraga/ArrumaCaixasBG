@@ -93,6 +93,12 @@ else
                     </RadzenText>
                     <RadzenButton Click=@Excluir Icon="delete" Text="Excluir esta organização" ButtonStyle="ButtonStyle.Danger"
                                   Variant="Variant.Outlined" Disabled=@(prateleiraMostrada is null) Style="width: 100%" class="rz-mt-2" />
+                    <RadzenButton Click=@BuscarEspaco Icon="crop_free" Text="Preencher maior espaço vazio" ButtonStyle="ButtonStyle.Secondary"
+                                  Disabled=@(prateleiraMostrada is null || prateleiraMostrada.SemLimite || buscandoEspaco || caixas.Count == 0)
+                                  IsBusy=@buscandoEspaco Style="width: 100%" class="rz-mt-2" />
+                    <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-1">
+                        Acha o maior bloco vazio da prateleira mostrada e roda os algoritmos só nele, com as caixas disponíveis.
+                    </RadzenText>
                 </RadzenCard>
             </RadzenColumn>
 
@@ -101,6 +107,19 @@ else
                 <RadzenCard>
                     @if (visao == 1)
                     {
+                        @if (espaco is not null && espacoDestino is not null)
+                        {
+                            <div class="status-arquivo aviso rz-mb-3" style="display: flex; align-items: center; gap: .75rem; flex-wrap: wrap">
+                                <i class="rzi">crop_free</i>
+                                <span>
+                                    Organizando só o espaço vazio de <b>@espacoDestino.Nome</b>:
+                                    @espaco.Largura &times; @espaco.Altura &times; @espaco.Profundidade mm
+                                    (@DescreveLugar(espaco)).
+                                    &ldquo;Usar esta organização&rdquo; coloca as caixas escolhidas nesse espaço.
+                                </span>
+                                <RadzenButton Click=@SairEspaco Text="Voltar" Icon="arrow_back" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" />
+                            </div>
+                        }
                         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="rz-mb-3">
                             @if (executando)
                             {
@@ -210,6 +229,11 @@ else
     private int visao = 1;
     private bool inicou = false;
 
+    private EspacoVazio? espaco;
+    private Prateleira? espacoDestino;
+    private Prateleira? espacoVirtual;
+    private bool buscandoEspaco;
+
     private bool executando;
     private ProgressoOrganizacao progresso;
     private CancellationTokenSource? cancelamento;
@@ -237,6 +261,12 @@ else
         caixasSelecionadas = caixas.ToList();
         prateleiras.Clear();
         prateleiras.AddRange(organizador.PrateleirasVazias());
+        if (espacoVirtual is not null)
+        {
+            // Só o espaço vazio escolhido é organizado.
+            prateleiras.Clear();
+            prateleiras.Add(espacoVirtual);
+        }
         prateleirasSelecionadas = prateleiras.ToList();
         // Mantém a escolha de algoritmos entre uma prateleira e outra (só na primeira vez seleciona todos).
         var antes = solucoesSelecionadas;
@@ -332,6 +362,18 @@ else
         if (linhaSelecionada is null)
             return;
         var usada = linhaSelecionada.Prateleira;
+        if (espaco is not null && espacoDestino is not null)
+        {
+            var destino = espacoDestino;
+            organizador.PreencherEspaco(destino, usada, espaco);
+            Notificacao.Notify(NotificationSeverity.Success, "Espaço preenchido",
+                $"{destino.Nome}: {usada.Caixas.Count()} caixas colocadas no espaço vazio ({linhaSelecionada.Aproveitamento:P1} dele).");
+            LimpaEspaco();
+            ArrumarTela();
+            visao = 2;
+            visaoSelecionar.Mostrar(destino);
+            return;
+        }
         organizador.UsarPrateleira(usada);
         Notificacao.Notify(NotificationSeverity.Success, "Prateleira organizada",
             $"{usada.Nome}: {usada.Caixas.Count()} caixas ({linhaSelecionada.Aproveitamento:P1}).");
@@ -376,6 +418,59 @@ else
         caixas.Clear();
         caixas.AddRange(organizador.CaixasDisponiveis().OrderBy(c => c.Nome));
         caixasSelecionadas = caixas.Where(c => escolhidas.Contains(c.Nome)).ToList();
+    }
+
+    private static string DescreveLugar(EspacoVazio e) =>
+        $"a {e.X:0.#} mm da esquerda, {(e.Y > 1 ? $"{e.Y:0.#} mm acima do fundo, sobre outras caixas" : "no fundo da prateleira")}, a {e.Z:0.#} mm da frente";
+
+    private void LimpaEspaco()
+    {
+        espaco = null;
+        espacoDestino = null;
+        espacoVirtual = null;
+    }
+
+    private void SairEspaco()
+    {
+        LimpaEspaco();
+        ArrumarTela();
+        visao = 2;
+        visaoSelecionar.Mostrar(null);
+    }
+
+    private async Task BuscarEspaco()
+    {
+        var alvo = prateleiraMostrada;
+        if (alvo is null || alvo.SemLimite || buscandoEspaco || caixas.Count == 0)
+            return;
+        buscandoEspaco = true;
+        StateHasChanged();
+        await Task.Delay(50);
+        try
+        {
+            // Um espaço menor que a menor medida de qualquer caixa disponível não serve para nada.
+            var menorMedida = caixas.Min(c => Math.Min(c.Altura, Math.Min(c.Largura, c.Comprimento)));
+            var achado = await EspacoVazio.BuscarMaiorAsync(alvo, menorMedida);
+            if (achado is null)
+            {
+                Notificacao.Notify(NotificationSeverity.Warning, "Sem espaço vazio",
+                    $"Não há em {alvo.Nome} um espaço vazio onde caiba alguma das caixas disponíveis.");
+                return;
+            }
+            espaco = achado;
+            espacoDestino = alvo;
+            espacoVirtual = achado.CriaPrateleira($"Espaço em {alvo.Nome}");
+            ArrumarTela();
+            visao = 1;
+        }
+        catch (Exception ex)
+        {
+            Notificacao.Notify(NotificationSeverity.Error, "Erro ao buscar espaço", ex.Message);
+        }
+        finally
+        {
+            buscandoEspaco = false;
+        }
     }
 
     private void ExcluiuCaixa(ExclusaoCaixa exclusao)
