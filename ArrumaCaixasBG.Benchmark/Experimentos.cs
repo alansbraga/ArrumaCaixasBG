@@ -1,5 +1,8 @@
+using ArrumaCaixasBG.Dominio.Gravidade;
 using ArrumaCaixasBG.Dominio.Interfaces;
 using ArrumaCaixasBG.SolucaoCaixa;
+using Sharp3DBinPacking.Algorithms;
+using Sharp3DBinPacking.Internal;
 
 namespace ArrumaCaixasBG.Benchmark;
 
@@ -8,11 +11,15 @@ internal static class Experimentos
 {
     public static IEnumerable<ISolucaoOrganizador> Criar()
     {
-        yield return new SolucaoOrganizadorEstavel("EXP Estavel sem contato", incluirContato: false);
-        yield return new SolucaoOrganizadorEstavel("EXP Estavel com contato", incluirContato: true);
-        yield return new SolucaoOrganizadorEstavel("EXP Estavel com contato + melhor encaixe", incluirContato: true, melhorEncaixe: true);
-        yield return new SolucaoOrganizadorEstavel("EXP Rapido sem contato", rapido: true, incluirContato: false);
-        yield return new SolucaoOrganizadorEstavel("EXP Rapido com contato", rapido: true, incluirContato: true);
-        yield return new SolucaoOrganizadorEstavel("EXP Rapido com contato + melhor encaixe", rapido: true, incluirContato: true, melhorEncaixe: true);
+        foreach (var compactar in new[] { false, true })
+        {
+            var sufixo = compactar ? "com compactacao" : "sem compactacao";
+            yield return new SolucaoOrganizadorComGravidade(new SolucaoOrganizadorBinPacking(p => new BinPackShelfAlgorithm(p,
+                FreeRectChoiceHeuristic.RectBestAreaFit, GuillotineSplitHeuristic.SplitLongerLeftoverAxis, ShelfChoiceHeuristic.ShelfFirstFit),
+                $"EXP Prateleira primeiro encaixe {sufixo}"), compactar: compactar);
+            yield return new SolucaoOrganizadorComGravidade(new SolucaoOrganizadorBinPacking(p => new BinPackGuillotineAlgorithm(p,
+                FreeCuboidChoiceHeuristic.CuboidMinHeight, GuillotineSplitHeuristic.SplitLongerLeftoverAxis),
+                $"EXP Guilhotina maior sobra {sufixo}"), compactar: compactar);
+        }
     }
 }

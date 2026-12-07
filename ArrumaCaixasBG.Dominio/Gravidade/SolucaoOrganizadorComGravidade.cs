@@ -12,7 +12,8 @@ public interface ISolucaoComGravidade
 /// 1) restaura as dimensões reais das caixas (alguns algoritmos truncam para inteiro);
 /// 2) assenta cada caixa de baixo para cima (ela "cai" até encostar em algo);
 /// 3) descarta quem não tem apoio suficiente ou ficou fora da prateleira;
-/// 4) tenta reaproveitar o espaço liberado com as caixas descartadas e as que sobraram.
+/// 4) encosta as caixas na frente e na esquerda (compactação);
+/// 5) tenta reaproveitar o espaço liberado com as caixas descartadas e as que sobraram.
 /// As caixas descartadas simplesmente não aparecem na prateleira, então continuam disponíveis para a próxima.
 /// </summary>
 public sealed class SolucaoOrganizadorComGravidade : ISolucaoOrganizador, ISolucaoComGravidade
@@ -26,12 +27,16 @@ public sealed class SolucaoOrganizadorComGravidade : ISolucaoOrganizador, ISoluc
     private readonly ISolucaoOrganizador interno;
     private readonly double minApoio;
     private readonly bool reaproveitar;
+    private readonly bool compactar;
 
-    public SolucaoOrganizadorComGravidade(ISolucaoOrganizador interno, double minApoio = 0.65, bool reaproveitar = true)
+    /// <param name="compactar">Encosta as caixas na frente e na esquerda antes de reaproveitar o espaço,
+    /// juntando o vazio num bloco só.</param>
+    public SolucaoOrganizadorComGravidade(ISolucaoOrganizador interno, double minApoio = 0.65, bool reaproveitar = true, bool compactar = true)
     {
         this.interno = interno;
         this.minApoio = minApoio;
         this.reaproveitar = reaproveitar;
+        this.compactar = compactar;
     }
 
     public string Nome => $"{interno.Nome} + Gravidade";
@@ -65,6 +70,9 @@ public sealed class SolucaoOrganizadorComGravidade : ISolucaoOrganizador, ISoluc
 
         foreach (var (ca, dims) in itens)
             pos.TentarFixar(porNome.GetValueOrDefault(ca.Nome) ?? ca, (double)ca.X, (double)ca.Z, dims.l, dims.a, dims.p);
+
+        if (compactar)
+            pos.Compactar();
 
         if (reaproveitar)
         {
