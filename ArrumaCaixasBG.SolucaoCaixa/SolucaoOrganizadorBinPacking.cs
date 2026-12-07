@@ -23,7 +23,17 @@ internal class SolucaoOrganizadorBinPacking : ISolucaoOrganizador
 
     public ResultadoOrganizacao Arrumar(IEnumerable<Caixa> caixas, Prateleira prateleira)
     {
-        var novasCaixas = caixas.Select(c => new Cuboid(c.Largura, c.Altura, c.Comprimento, c.Peso, c));
+        // O Bin Packing lança exceção se alguma caixa não couber na prateleira de jeito nenhum; essas ficam de fora.
+        var novasCaixas = caixas
+            .Where(c => Cabe(c, prateleira))
+            .Select(c => new Cuboid(c.Largura, c.Altura, c.Comprimento, c.Peso, c))
+            .ToList();
+        if (novasCaixas.Count == 0)
+            return new ResultadoOrganizacao(Nome, new[] { new Prateleira
+            {
+                Altura = prateleira.Altura, Largura = prateleira.Largura, Nome = prateleira.Nome,
+                Profundidade = prateleira.Profundidade, Ordem = prateleira.Ordem
+            } }, Enumerable.Empty<Caixa>());
         var binPacker = new BinPacker(BinPackerVerifyOption.All, parameter => fabrica(parameter));
         var parameter = new BinPackParameter(
             prateleira.Profundidade, prateleira.Largura, prateleira.Altura,
@@ -32,6 +42,16 @@ internal class SolucaoOrganizadorBinPacking : ISolucaoOrganizador
         var arrumadas = TransformaPrateleiraComCaixa(prateleira, result.BestResult);
         var melhor = arrumadas.OrderBy(a => a.VolumeNaoUtilizado).First();
         return new ResultadoOrganizacao(Nome, new []{ melhor }, Enumerable.Empty<Caixa>());
+    }
+
+    // Cabe em alguma rotação: as medidas ordenadas da caixa precisam caber nas medidas ordenadas da prateleira.
+    private static bool Cabe(Caixa c, Prateleira p)
+    {
+        var cx = new[] { c.Largura, c.Altura, c.Comprimento };
+        var px = new[] { p.Largura, p.Altura, p.Profundidade };
+        Array.Sort(cx);
+        Array.Sort(px);
+        return cx[0] <= px[0] && cx[1] <= px[1] && cx[2] <= px[2];
     }
 
     private static IEnumerable<Prateleira> TransformaPrateleiraComCaixa(Prateleira prateleira, IList<IList<Cuboid>> resultados)
