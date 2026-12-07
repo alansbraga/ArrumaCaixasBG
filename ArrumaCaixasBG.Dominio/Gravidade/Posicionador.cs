@@ -56,6 +56,9 @@ public sealed class Posicionador
     // A partir de quantas caixas já colocadas o modo automático troca para pontos extremos.
     private const int LimiteAutomatico = 30;
 
+    /// <summary>Índice da rotação (entre as distintas e permitidas) usada na última colocação achada por <see cref="Avaliar(Caixa, Estrategia, out Colocacao, bool, int)"/>.</summary>
+    public int OrientacaoEscolhida { get; private set; }
+
     public int Quantidade => qtd;
     public double VolumeUsado { get; private set; }
     public double VolumeTotal => largura * altura * profundidade;
@@ -211,7 +214,10 @@ public sealed class Posicionador
         melhor = default;
         contato = 0;
         double bx = 0, by = 0, bz = 0, bl = 0, ba = 0, bp = 0;
+        var bo = 0;
         var porContato = est.Eixos == OrdemEixos.Contato;
+        var primeiroPorAltura = est.Eixos is OrdemEixos.YZX or OrdemEixos.YXZ;
+        var primeiroPorFundo = est.Eixos == OrdemEixos.ZYX;
 
         for (var oi = de; oi < ate; oi++)
         {
@@ -235,8 +241,11 @@ public sealed class Posicionador
                 {
                     var x = pares ? pontosX[ix] : candX[ix];
                     var z = pares ? pontosZ[ix] : candZ[iz];
+                    // Quem já perde no primeiro critério (altura ou fundo) não precisa nem checar o apoio.
+                    if (achou && primeiroPorFundo && z > melhorPontuacao[0] + 1e-9) continue;
                     var y = Repouso(x, z, l, p);
                     if (y + a > altura + tol) continue;
+                    if (achou && primeiroPorAltura && y > melhorPontuacao[0] + 1e-9) continue;
                     if (!ApoioOk(x, y, z, l, p)) continue;
                     var razao = porContato ? RazaoContato(x, y, z, l, a, p) : 0;
                     Pontuar(est, x, y, z, l, a, p, razao, atual);
@@ -245,6 +254,7 @@ public sealed class Posicionador
                         achou = true;
                         Array.Copy(atual, melhorPontuacao, Pontuacoes);
                         (bx, by, bz, bl, ba, bp) = (x, y, z, l, a, p);
+                        bo = oi;
                         contato = razao;
                     }
                 }
@@ -253,6 +263,7 @@ public sealed class Posicionador
 
         if (!achou) return false;
         melhor = new Colocacao(bx, by, bz, bl, ba, bp);
+        OrientacaoEscolhida = bo;
         return true;
     }
 

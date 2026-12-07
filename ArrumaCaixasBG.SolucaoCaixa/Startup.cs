@@ -44,6 +44,8 @@ public static class Startup
         services.AddTransient<ISolucaoOrganizador>(s =>
             new SolucaoOrganizadorEstavel("Estável (com apoio garantido)", incluirContato: true, melhorEncaixe: true,
                 configuracao: s.GetRequiredService<ConfiguracaoOrganizacao>()));
+        services.AddTransient<ISolucaoOrganizador>(s =>
+            new SolucaoOrganizadorOtimizado("Otimizado (busca local)", s.GetRequiredService<ConfiguracaoOrganizacao>()));
         // No navegador cada execução é bem mais lenta, então a versão com ordens aleatórias só existe fora dele.
         if (!OperatingSystem.IsBrowser())
             services.AddTransient<ISolucaoOrganizador>(s =>

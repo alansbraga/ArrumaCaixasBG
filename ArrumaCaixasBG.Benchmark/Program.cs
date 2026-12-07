@@ -27,6 +27,26 @@ var cenarios = Cenarios.Todos()
     .Where(c => filtroCenario is null || c.Nome.Contains(filtroCenario, StringComparison.OrdinalIgnoreCase))
     .ToList();
 
+if (args.Contains("--perfil"))
+{
+    // Mede a busca local sozinha: iteracoes por segundo e aproveitamento por numero de iteracoes.
+    foreach (var cenario in cenarios.Where(c => c.Prateleiras.Count == 1))
+    {
+        var prat = cenario.Prateleiras[0];
+        Console.WriteLine($"\n{cenario.Nome}");
+        foreach (var iteracoes in new[] { 0, 100, 400, 1500 })
+        {
+            var busca = new ArrumaCaixasBG.Dominio.Gravidade.BuscaEmpacotamento(prat, cenario.Caixas, 0.65, ArrumaCaixasBG.Dominio.Gravidade.RestricaoOrientacao.Qualquer);
+            var relogio = Stopwatch.StartNew();
+            var r = await busca.ExecutarAsync(1, iteracoes, 600_000, CancellationToken.None, false);
+            relogio.Stop();
+            var p = r.Posicionador.ParaPrateleira();
+            Console.WriteLine($"  {iteracoes,5} iteracoes: {p.Caixas.Count(),3} caixas  {p.Caixas.Sum(c => c.Volume) / prat.Volume,6:P1}  {relogio.ElapsedMilliseconds,7} ms  ({(iteracoes == 0 ? 0 : relogio.ElapsedMilliseconds / (double)iteracoes):N1} ms/iter)  {(Validador.Conferir(p).Count == 0 ? "ok" : "INVALIDO")}");
+        }
+    }
+    return;
+}
+
 if (!soPlano)
 {
     Console.WriteLine("== Uma prateleira por vez (recebe o conjunto de caixas todo) ==");

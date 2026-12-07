@@ -43,9 +43,10 @@ public static class Empacotador
     /// <param name="ordem">Índices em <paramref name="caixas"/>, na ordem em que serão tentadas.</param>
     /// <param name="genes">Rotação preferida de cada caixa (índice em <paramref name="caixas"/>); -1 ou nulo = sem preferência.</param>
     /// <param name="colocadas">Se informado, recebe true nas posições das caixas colocadas.</param>
+    /// <param name="escolhidas">Se informado, recebe a rotação usada por cada caixa colocada (aproveitável como <paramref name="genes"/>).</param>
     public static Posicionador Empacotar(Prateleira prateleira, IReadOnlyList<Caixa> caixas, IReadOnlyList<int> ordem,
         sbyte[]? genes, Estrategia estrategia, double minApoio, ModoCandidatos modo, int passadas = 2, bool[]? colocadas = null,
-        (double a, double b, double c)[]? medidas = null)
+        (double a, double b, double c)[]? medidas = null, sbyte[]? escolhidas = null)
     {
         var pos = new Posicionador(prateleira, minApoio) { Modo = modo };
         var usaCache = estrategia.Restricao == RestricaoOrientacao.Qualquer;
@@ -75,6 +76,7 @@ public static class Empacotador
                 {
                     pos.Inserir(caixa, col);
                     if (colocadas is not null) colocadas[idx] = true;
+                    if (escolhidas is not null) escolhidas[idx] = (sbyte)pos.OrientacaoEscolhida;
                     pendentes.RemoveAt(k);
                     mudou = true;
                     cache.Limpar();

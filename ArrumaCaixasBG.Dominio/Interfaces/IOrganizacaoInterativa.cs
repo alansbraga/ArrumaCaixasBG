@@ -14,11 +14,13 @@ public interface IOrganizacaoInterativa
     /// as prateleiras com caixas vão para as organizadas e as prateleiras vazias ficam livres.
     /// </summary>
     void IniciarDeArquivo(IEnumerable<Prateleira> prateleirasDoArquivo);
+    /// <param name="esforco">Esforço das soluções de busca (<see cref="ISolucaoOrganizadorAsync"/>); nulo usa o da configuração.</param>
     Task<IEnumerable<ResultadoOrganizacao>> OrganizarAsync(IEnumerable<ISolucaoOrganizador> solucoesLocal,
         IEnumerable<Prateleira> prateleirasLocal,
         IEnumerable<Caixa> caixasLocal,
         CancellationToken cancellationToken,
-        IProgress<ProgressoOrganizacao>? progresso = null);
+        IProgress<ProgressoOrganizacao>? progresso = null,
+        NivelEsforco? esforco = null);
 
     void UsarPrateleira(Prateleira prateleira);
 

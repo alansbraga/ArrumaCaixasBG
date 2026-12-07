@@ -7,6 +7,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
     private readonly IRepositorioCaixas repositorioCaixas;
     private readonly IRepositorioPrateleiras repositorioPrateleiras;
     private readonly IEnumerable<ISolucaoOrganizador> solucoes;
+    private readonly ConfiguracaoOrganizacao? configuracao;
     private readonly List<Caixa> caixas = new();
     private readonly List<Prateleira> prateleiras = new();
 
@@ -18,8 +19,10 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
     public OrganizacaoInterativa(
         IRepositorioCaixas repositorioCaixas,
         IRepositorioPrateleiras repositorioPrateleiras,
-        IEnumerable<ISolucaoOrganizador> solucoes)
+        IEnumerable<ISolucaoOrganizador> solucoes,
+        ConfiguracaoOrganizacao? configuracao = null)
     {
+        this.configuracao = configuracao;
         this.repositorioCaixas = repositorioCaixas;
         this.repositorioPrateleiras = repositorioPrateleiras;
         this.solucoes = solucoes;
@@ -125,9 +128,10 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
 
     // Roda os algoritmos numa só prateleira e devolve o melhor resultado: o que coloca mais volume de caixas.
     private async Task<Prateleira?> MelhorResultadoAsync(IReadOnlyCollection<ISolucaoOrganizador> solucoesLocal,
-        Prateleira prateleira, IReadOnlyCollection<Caixa> caixasLocal, CancellationToken cancellationToken)
+        Prateleira prateleira, IReadOnlyCollection<Caixa> caixasLocal, CancellationToken cancellationToken,
+        NivelEsforco? esforco = null)
     {
-        var resultados = await OrganizarAsync(solucoesLocal, new[] { prateleira }, caixasLocal, cancellationToken);
+        var resultados = await OrganizarAsync(solucoesLocal, new[] { prateleira }, caixasLocal, cancellationToken, null, esforco);
         cancellationToken.ThrowIfCancellationRequested();
         Prateleira? melhor = null;
         decimal melhorVolume = 0;
@@ -194,7 +198,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
 
                 foreach (var original in candidatas)
                 {
-                    var arrumada = await MelhorResultadoAsync(sol, original, restantes, cancellationToken);
+                    var arrumada = await MelhorResultadoAsync(sol, original, restantes, cancellationToken, NivelEsforco.Rapido);
                     Avancou($"{nome}: {original.Nome}");
                     if (arrumada is null)
                         continue;
@@ -281,7 +285,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
                     progresso?.Report(new ProgressoOrganizacao(i, alvos.Length,
                         $"Rodada {rodada + 1}: {prateleira.Nome}, espaço {espaco.Largura:0} x {espaco.Altura:0} x {espaco.Profundidade:0} mm"));
                     var virtual_ = espaco.CriaPrateleira($"Espaço em {prateleira.Nome}");
-                    var melhor = await MelhorResultadoAsync(sol, virtual_, caixas.ToArray(), cancellationToken);
+                    var melhor = await MelhorResultadoAsync(sol, virtual_, caixas.ToArray(), cancellationToken, NivelEsforco.Rapido);
                     if (melhor is null)
                         break; // o maior espaço não serve para nenhuma caixa: os menores também não
 
@@ -324,8 +328,10 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
         IEnumerable<Prateleira> prateleirasLocal,
         IEnumerable<Caixa> caixasLocal,
         CancellationToken cancellationToken,
-        IProgress<ProgressoOrganizacao>? progresso = null)
+        IProgress<ProgressoOrganizacao>? progresso = null,
+        NivelEsforco? esforco = null)
     {
+        var nivel = esforco ?? configuracao?.Esforco ?? NivelEsforco.Normal;
         var caixasArray = caixasLocal.ToArray();
         var trabalhos = (from p in prateleirasLocal.ToArray()
                          from s in solucoesLocal.ToArray()
@@ -344,18 +350,22 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
                 var (prateleira, solucao) = trabalhos[i];
                 progresso?.Report(new ProgressoOrganizacao(concluidos, total, $"{prateleira.Nome} - {solucao.Nome}"));
                 await Cessao.CederSeNecessario();
-                resultados[i] = solucao.Arrumar(caixasArray, prateleira);
+                resultados[i] = solucao is ISolucaoOrganizadorAsync busca
+                    ? await busca.ArrumarAsync(caixasArray, prateleira, nivel, cancellationToken)
+                    : solucao.Arrumar(caixasArray, prateleira);
                 concluidos++;
             }
             progresso?.Report(new ProgressoOrganizacao(concluidos, total, "Concluído"));
         }
         else
         {
-            var tarefas = trabalhos.Select((t, i) => Task.Run(() =>
+            var tarefas = trabalhos.Select((t, i) => Task.Run(async () =>
             {
                 if (cancellationToken.IsCancellationRequested)
                     return;
-                resultados[i] = t.solucao.Arrumar(caixasArray, t.prateleira);
+                resultados[i] = t.solucao is ISolucaoOrganizadorAsync busca
+                    ? await busca.ArrumarAsync(caixasArray, t.prateleira, nivel, cancellationToken)
+                    : t.solucao.Arrumar(caixasArray, t.prateleira);
                 var feitos = Interlocked.Increment(ref concluidos);
                 progresso?.Report(new ProgressoOrganizacao(feitos, total, $"{t.prateleira.Nome} - {t.solucao.Nome}"));
             }));
