@@ -2,9 +2,10 @@ using System.Diagnostics;
 using ArrumaCaixasBG.Benchmark;
 using ArrumaCaixasBG.Dominio;
 using ArrumaCaixasBG.Dominio.Interfaces;
+using ArrumaCaixasBG.Dominio.Gravidade;
 using Microsoft.Extensions.DependencyInjection;
 
-// Uso: dotnet run -c Release --project ArrumaCaixasBG.Benchmark -- [--filtro texto] [--cenario texto] [--plano | --so-plano] [--exp]
+// Uso: dotnet run -c Release --project ArrumaCaixasBG.Benchmark -- [--filtro texto] [--cenario texto] [--plano | --so-plano] [--exp] [--apoio 0.5] [--orientacao pe|deitada] [--esforco rapido|normal|profundo]
 // Compara os algoritmos nos cenários sintéticos: caixas colocadas, % do volume da prateleira, tempo e validade.
 var filtro = Argumento("--filtro");
 var filtroCenario = Argumento("--cenario");
@@ -15,6 +16,18 @@ var services = new ServiceCollection();
 services.AddSolucoesComoCaixa();
 services.AddGravidadeNasSolucoes();
 using var provider = services.BuildServiceProvider();
+var configuracao = provider.GetRequiredService<ConfiguracaoOrganizacao>();
+if (Argumento("--apoio") is { } apoioTexto)
+    configuracao.MinApoio = double.Parse(apoioTexto, System.Globalization.CultureInfo.InvariantCulture);
+var restricao = Argumento("--orientacao") switch
+{
+    "pe" => RestricaoOrientacao.EmPe,
+    "deitada" => RestricaoOrientacao.Deitada,
+    _ => RestricaoOrientacao.Qualquer
+};
+configuracao.Orientacao = restricao;
+if (Argumento("--esforco") is { } esforcoTexto)
+    configuracao.Esforco = Enum.Parse<NivelEsforco>(esforcoTexto, ignoreCase: true);
 var todas = provider.GetServices<ISolucaoOrganizador>().ToList();
 if (args.Contains("--exp"))
     todas.AddRange(Experimentos.Criar());
@@ -41,7 +54,7 @@ if (args.Contains("--perfil"))
             var r = await busca.ExecutarAsync(1, iteracoes, 600_000, CancellationToken.None, false);
             relogio.Stop();
             var p = r.Posicionador.ParaPrateleira();
-            Console.WriteLine($"  {iteracoes,5} iteracoes: {p.Caixas.Count(),3} caixas  {p.Caixas.Sum(c => c.Volume) / prat.Volume,6:P1}  {relogio.ElapsedMilliseconds,7} ms  ({(iteracoes == 0 ? 0 : relogio.ElapsedMilliseconds / (double)iteracoes):N1} ms/iter)  {(Validador.Conferir(p).Count == 0 ? "ok" : "INVALIDO")}");
+            Console.WriteLine($"  {iteracoes,5} iteracoes: {p.Caixas.Count(),3} caixas  {p.Caixas.Sum(c => c.Volume) / prat.Volume,6:P1}  {relogio.ElapsedMilliseconds,7} ms  ({(iteracoes == 0 ? 0 : relogio.ElapsedMilliseconds / (double)iteracoes):N1} ms/iter)  {(Validador.Conferir(p, configuracao.MinApoio, restricao: restricao).Count == 0 ? "ok" : "INVALIDO")}");
         }
     }
     return;
@@ -68,7 +81,7 @@ if (!soPlano)
             relogio.Stop();
             var melhor = r.Prateleiras.OrderByDescending(p => p.Caixas.Sum(c => c.Volume)).First();
             var vol = melhor.Caixas.Sum(c => c.Volume);
-            var problemas = Validador.Conferir(melhor);
+            var problemas = Validador.Conferir(melhor, configuracao.MinApoio, restricao: restricao);
             Console.WriteLine($"{s.Nome,-46} {melhor.Caixas.Count(),6} {vol / prat.Volume,7:P1} {relogio.ElapsedMilliseconds,8}  {(problemas.Count == 0 ? "ok" : problemas.Count + " problema(s): " + problemas[0])}");
         }
     }
@@ -85,7 +98,7 @@ if (plano)
         var p = await org.PlanejarTudoAsync(solucoes, org.PrateleirasVazias(), org.CaixasDisponiveis(), CancellationToken.None);
         relogio.Stop();
         var volPrat = cenario.Prateleiras.Sum(x => x.Volume);
-        var invalidas = p is null ? 0 : p.Prateleiras.Sum(x => Validador.Conferir(x).Count);
+        var invalidas = p is null ? 0 : p.Prateleiras.Sum(x => Validador.Conferir(x, configuracao.MinApoio, restricao: restricao).Count);
         Console.WriteLine($"{cenario.Nome,-48} caixas {p?.CaixasColocadas ?? 0,3}/{cenario.Caixas.Count,-3} volume {(p?.VolumeColocado ?? 0) / volPrat,6:P1} das prateleiras  {relogio.Elapsed.TotalSeconds,6:N1}s  {(invalidas == 0 ? "ok" : invalidas + " problema(s)")}  [{p?.Estrategia}]");
     }
 }

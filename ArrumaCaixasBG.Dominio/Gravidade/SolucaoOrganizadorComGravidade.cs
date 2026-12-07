@@ -28,11 +28,15 @@ public sealed class SolucaoOrganizadorComGravidade : ISolucaoOrganizador, ISoluc
     private readonly double minApoio;
     private readonly bool reaproveitar;
     private readonly bool compactar;
+    private readonly ConfiguracaoOrganizacao? configuracao;
 
+    /// <param name="configuracao">Se informada, o apoio mínimo e a restrição de orientação vêm dela a cada execução.</param>
     /// <param name="compactar">Encosta as caixas na frente e na esquerda antes de reaproveitar o espaço,
     /// juntando o vazio num bloco só.</param>
-    public SolucaoOrganizadorComGravidade(ISolucaoOrganizador interno, double minApoio = 0.65, bool reaproveitar = true, bool compactar = true)
+    public SolucaoOrganizadorComGravidade(ISolucaoOrganizador interno, double minApoio = 0.65, bool reaproveitar = true, bool compactar = true,
+        ConfiguracaoOrganizacao? configuracao = null)
     {
+        this.configuracao = configuracao;
         this.interno = interno;
         this.minApoio = minApoio;
         this.reaproveitar = reaproveitar;
@@ -40,6 +44,9 @@ public sealed class SolucaoOrganizadorComGravidade : ISolucaoOrganizador, ISoluc
     }
 
     public string Nome => $"{interno.Nome} + Gravidade";
+
+    private double ApoioMinimo => configuracao?.MinApoio ?? minApoio;
+    private RestricaoOrientacao Restricao => configuracao?.Orientacao ?? RestricaoOrientacao.Qualquer;
 
     public ResultadoOrganizacao Arrumar(IEnumerable<Caixa> caixas, Prateleira prateleira)
     {
@@ -65,18 +72,24 @@ public sealed class SolucaoOrganizadorComGravidade : ISolucaoOrganizador, ISoluc
             Math.Abs(t.dims.a - (double)t.arrumada.Altura) > ToleranciaExata ||
             Math.Abs(t.dims.p - (double)t.arrumada.Comprimento) > ToleranciaExata);
         var pos = truncado
-            ? new Posicionador(original, minApoio, ToleranciaTruncamento, ToleranciaLimiteTruncamento)
-            : new Posicionador(original, minApoio, ToleranciaExata);
+            ? new Posicionador(original, ApoioMinimo, ToleranciaTruncamento, ToleranciaLimiteTruncamento)
+            : new Posicionador(original, ApoioMinimo, ToleranciaExata);
 
+        var restricao = Restricao;
         foreach (var (ca, dims) in itens)
+        {
+            // Caixa numa orientação que o usuário não quer fica de fora; o reaproveitamento tenta de novo nas permitidas.
+            if (!Orientacoes.Permitida(restricao, dims.l, dims.a, dims.p))
+                continue;
             pos.TentarFixar(porNome.GetValueOrDefault(ca.Nome) ?? ca, (double)ca.X, (double)ca.Z, dims.l, dims.a, dims.p);
+        }
 
         if (compactar)
             pos.Compactar();
 
         if (reaproveitar)
         {
-            var estrategia = new Estrategia(OrdemEixos.YZX, PreferenciaOrientacao.MenorTopo);
+            var estrategia = new Estrategia(OrdemEixos.YZX, PreferenciaOrientacao.MenorTopo, restricao);
             var pendentes = disponiveis
                 .Where(c => !pos.Contem(c))
                 .OrderByDescending(c => c.Volume)

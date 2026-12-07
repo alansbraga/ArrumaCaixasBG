@@ -1,6 +1,7 @@
 @page "/Organizar"
 @using ArrumaCaixasBG.DadosCSV
 @using ArrumaCaixasBG.Dominio.Troca
+@using ArrumaCaixasBG.Dominio.Gravidade
 @using ArrumaCaixasBG.SolucaoSardine
 @using Microsoft.Extensions.Options
 @using System.Diagnostics
@@ -12,6 +13,7 @@
 @inject DialogService DialogService
 @inject IBlazorDownloadFileService BlazorDownloadFileService
 @inject IOptions<ConfiguracaoXML> ConfigSardine
+@inject ConfiguracaoOrganizacao Configuracao
 
 @if (!inicou)
 {
@@ -72,6 +74,33 @@ else
                                     Tempo máximo de cada algoritmo Sardine, por prateleira (segundos):
                                 </RadzenText>
                                 <RadzenNumeric TValue="int" @bind-Value=@limiteSardine Min="1" Max="120" Style="width: 100%" />
+                            </RadzenAccordionItem>
+                            <RadzenAccordionItem Text="Opções de arrumação" Icon="tune">
+                                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
+                                    Apoio mínimo da base de cada caixa (%). Menos apoio encaixa mais caixas, mas deixa algumas
+                                    mais &ldquo;penduradas&rdquo; nas vizinhas.
+                                </RadzenText>
+                                <RadzenNumeric TValue="int" @bind-Value=@ApoioPercentual Min="30" Max="100" Step="5" Style="width: 100%" />
+                                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-3">
+                                    Orientação das caixas (vale para os algoritmos Estável e Otimizado e para as correções de gravidade):
+                                </RadzenText>
+                                <RadzenSelectBar TValue="RestricaoOrientacao" @bind-Value=@Configuracao.Orientacao Size="ButtonSize.Small">
+                                    <Items>
+                                        <RadzenSelectBarItem Text="Qualquer" Value="RestricaoOrientacao.Qualquer" />
+                                        <RadzenSelectBarItem Text="Em pé" Value="RestricaoOrientacao.EmPe" />
+                                        <RadzenSelectBarItem Text="Deitada" Value="RestricaoOrientacao.Deitada" />
+                                    </Items>
+                                </RadzenSelectBar>
+                                <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-3">
+                                    Esforço do algoritmo Otimizado (busca local). Mais esforço demora mais e acha um pouco mais de espaço.
+                                </RadzenText>
+                                <RadzenSelectBar TValue="NivelEsforco" @bind-Value=@Configuracao.Esforco Size="ButtonSize.Small">
+                                    <Items>
+                                        <RadzenSelectBarItem Text="Rápido" Value="NivelEsforco.Rapido" />
+                                        <RadzenSelectBarItem Text="Normal" Value="NivelEsforco.Normal" />
+                                        <RadzenSelectBarItem Text="Profundo" Value="NivelEsforco.Profundo" />
+                                    </Items>
+                                </RadzenSelectBar>
                             </RadzenAccordionItem>
                         </Items>
                     </RadzenAccordion>
@@ -292,6 +321,12 @@ else
     private CancellationTokenSource? cancelamento;
     private string duracao = string.Empty;
     private int limiteSardine = 5;
+
+    private int ApoioPercentual
+    {
+        get => (int)Math.Round(Configuracao.MinApoio * 100);
+        set => Configuracao.MinApoio = value / 100.0;
+    }
 
     private int totalGuardadas => organizadas.Sum(p => p.Caixas.Count());
     private bool PodeOrganizar => prateleirasSelecionadas.Count > 0 && caixasSelecionadas.Count > 0 && solucoesSelecionadas.Count > 0;

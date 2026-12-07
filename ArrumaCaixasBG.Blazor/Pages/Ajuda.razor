@@ -75,7 +75,9 @@
         <li>Para fazer tudo de uma vez, use <b>Organizar tudo (automático)</b>: o programa testa quatro formas de
             distribuir as caixas pelas prateleiras (ordem do arquivo, maiores primeiro, menores primeiro e melhor
             aproveitamento primeiro), mostra quantas caixas cada uma coloca e só aplica a melhor se você confirmar.
-            Respeita as prateleiras, caixas e algoritmos escolhidos.</li>
+            Respeita as prateleiras, caixas e algoritmos escolhidos. Depois de escolher a melhor distribuição, ele
+            ainda refaz cada prateleira com o que ela já tem mais as caixas que sobraram, e fica com o resultado
+            se couber mais.</li>
     </ol>
     <Figura Arquivo="ajuda/01-inicio.jpg" Legenda="Escolha dos arquivos: cada um é conferido assim que é escolhido." />
     <Figura Arquivo="ajuda/02-erro.jpg" Legenda="Se algo estiver errado, a mensagem diz a linha e a coluna do problema." />
@@ -84,6 +86,14 @@
         <b>Tempo:</b> os algoritmos <i>Sardine</i> usam um tempo máximo por prateleira (campo em segundos
         no painel). Quanto maior, mais chance de achar um arranjo melhor, mas mais demora.
         O algoritmo <i>Estável</i> é rápido e garante que nenhuma caixa fique sem apoio.
+        O <i>Otimizado (busca local)</i> parte do Estável e tenta melhorar a ordem, a rotação e o jeito de
+        posicionar as caixas; demora mais, mas costuma achar um pouco mais de espaço.
+    </div>
+    <div class="ajuda-dica">
+        <b>Opções de arrumação</b> (painel, seção de mesmo nome): o <i>apoio mínimo</i> da base de cada caixa
+        (menos apoio encaixa mais, com caixas mais penduradas nas vizinhas), a <i>orientação</i> das caixas
+        (qualquer, só em pé como livro ou só deitada) e o <i>esforço</i> do Otimizado
+        (rápido, normal ou profundo). O apoio mínimo também vale para as trocas de caixa.
     </div>
 
     <h2 id="refinar">3. Refinar e gravar</h2>

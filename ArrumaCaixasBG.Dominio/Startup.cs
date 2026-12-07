@@ -26,7 +26,7 @@ public static class Startup
     /// Chamar DEPOIS de registrar todas as soluções.
     /// </summary>
     /// <param name="manterOriginais">true = mantém também as versões sem correção (podem deixar caixas sem apoio).</param>
-    /// <param name="minApoio">Fração mínima da base da caixa que precisa estar apoiada (0..1).</param>
+    /// <param name="minApoio">Fração mínima da base da caixa que precisa estar apoiada (0..1), usada quando não há <see cref="ConfiguracaoOrganizacao"/> registrada.</param>
     public static IServiceCollection AddGravidadeNasSolucoes(this IServiceCollection services, bool manterOriginais = false, double minApoio = 0.65)
     {
         var originais = services.Where(d => d.ServiceType == typeof(ISolucaoOrganizador)).ToList();
@@ -40,7 +40,7 @@ public static class Startup
                     ?? ActivatorUtilities.CreateInstance(sp, descritor.ImplementationType!));
                 return interno is ISolucaoComGravidade
                     ? interno
-                    : new SolucaoOrganizadorComGravidade(interno, minApoio);
+                    : new SolucaoOrganizadorComGravidade(interno, minApoio, configuracao: sp.GetService<ConfiguracaoOrganizacao>());
             }, descritor.Lifetime));
             if (!manterOriginais)
                 services.Remove(descritor);

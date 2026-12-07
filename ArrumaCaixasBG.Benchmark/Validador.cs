@@ -1,4 +1,5 @@
 using ArrumaCaixasBG.Dominio;
+using ArrumaCaixasBG.Dominio.Gravidade;
 
 namespace ArrumaCaixasBG.Benchmark;
 
@@ -7,7 +8,8 @@ public static class Validador
 {
     private const double Tol = 0.01;
 
-    public static List<string> Conferir(Prateleira prateleira, double minApoio = 0.65, bool exigirApoio = true)
+    public static List<string> Conferir(Prateleira prateleira, double minApoio = 0.65, bool exigirApoio = true,
+        RestricaoOrientacao restricao = RestricaoOrientacao.Qualquer)
     {
         var problemas = new List<string>();
         var cs = prateleira.Caixas.ToArray();
@@ -23,6 +25,9 @@ public static class Validador
             for (var j = i + 1; j < cs.Length; j++)
                 if (Sobrepoe(cs[i], cs[j]))
                     problemas.Add($"{cs[i].Nome} colide com {cs[j].Nome}");
+        foreach (var c in cs)
+            if (!Orientacoes.Permitida(restricao, (double)c.Largura, (double)c.Altura, (double)c.Comprimento))
+                problemas.Add($"{c.Nome} em orientacao nao permitida");
         if (cs.Select(c => c.Nome).Distinct().Count() != cs.Length)
             problemas.Add("nome repetido");
 

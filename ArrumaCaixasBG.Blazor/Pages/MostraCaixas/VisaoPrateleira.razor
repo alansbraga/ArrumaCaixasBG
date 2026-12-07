@@ -5,6 +5,7 @@
 @inject CaixasTelaServico Servico
 @inject DialogService DialogService
 @inject NotificationService Notificacao
+@inject ConfiguracaoOrganizacao Configuracao
 
 @if (MostrarSelecao)
 {
@@ -107,9 +108,6 @@ else
 
     /// <summary>Caixas que estão fora de todas as prateleiras e também podem entrar numa troca.</summary>
     [Parameter] public IEnumerable<Caixa> CaixasLivres { get; set; } = Array.Empty<Caixa>();
-
-    /// <summary>Apoio mínimo (0 a 1) exigido da caixa que entra.</summary>
-    [Parameter] public double MinApoio { get; set; } = 0.65;
 
     /// <summary>Avisa qual prateleira está sendo mostrada (nula quando nenhuma).</summary>
     [Parameter] public EventCallback<Prateleira?> PrateleiraMudou { get; set; }
@@ -215,7 +213,7 @@ else
                 [nameof(TrocarCaixaDialogo.CaixaSaindo)] = saindo,
                 [nameof(TrocarCaixaDialogo.Prateleiras)] = prateleiras.ToArray(),
                 [nameof(TrocarCaixaDialogo.Livres)] = CaixasLivres.ToArray(),
-                [nameof(TrocarCaixaDialogo.MinApoio)] = MinApoio
+                [nameof(TrocarCaixaDialogo.MinApoio)] = Configuracao.MinApoio
             },
             new DialogOptions { Width = "52rem", Resizable = true, Draggable = true });
 
