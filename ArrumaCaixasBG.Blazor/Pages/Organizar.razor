@@ -353,7 +353,7 @@ else
             InvokeAsync(StateHasChanged);
         });
         StateHasChanged();
-        await Task.Delay(50); // deixa a tela desenhar o painel de progresso antes do trabalho pesado
+        await Cessao.CederAgora(); // deixa a tela desenhar o painel de progresso antes do trabalho pesado
 
         try
         {
@@ -538,7 +538,7 @@ else
         progresso = new ProgressoOrganizacao(0, 1, "Preparando...");
         var relogio = Stopwatch.StartNew();
         StateHasChanged();
-        await Task.Delay(50);
+        await Cessao.CederAgora();
 
         PlanoOrganizacao? plano = null;
         var cancelado = false;
@@ -605,7 +605,7 @@ else
         progresso = new ProgressoOrganizacao(0, 1, "Preparando...");
         var mostrada = prateleiraMostrada;
         StateHasChanged();
-        await Task.Delay(50);
+        await Cessao.CederAgora();
 
         ResumoMelhoria? resumo = null;
         var cancelado = false;
@@ -674,7 +674,7 @@ else
             return;
         buscandoEspaco = true;
         StateHasChanged();
-        await Task.Delay(50);
+        await Cessao.CederAgora();
         try
         {
             // Um espaço menor que a menor medida de qualquer caixa disponível não serve para nada.

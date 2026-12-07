@@ -343,7 +343,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
             {
                 var (prateleira, solucao) = trabalhos[i];
                 progresso?.Report(new ProgressoOrganizacao(concluidos, total, $"{prateleira.Nome} - {solucao.Nome}"));
-                await Task.Delay(30);
+                await Cessao.CederSeNecessario();
                 resultados[i] = solucao.Arrumar(caixasArray, prateleira);
                 concluidos++;
             }

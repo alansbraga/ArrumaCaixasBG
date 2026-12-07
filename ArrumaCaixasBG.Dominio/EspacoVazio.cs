@@ -97,7 +97,7 @@ public sealed record EspacoVazio(decimal X, decimal Y, decimal Z, decimal Largur
                 }
             }
 
-            await Task.Yield(); // no navegador, deixa a tela respirar entre um nível e outro
+            await Cessao.CederSeNecessario(); // no navegador, deixa a tela respirar de tempos em tempos
         }
 
         return melhor;

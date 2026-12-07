@@ -27,6 +27,16 @@
         <a href="" class="reload">Reload</a>
         <a class="dismiss">🗙</a>
     </div>
+    <script>
+        // Devolve o controle ao navegador sem usar timers (que abas ocultas limitam a 1 disparo/s).
+        // Usa MessageChannel (e não requestAnimationFrame, que também é pausado em aba oculta/coberta).
+        (function () {
+            const canal = new MessageChannel();
+            const fila = [];
+            canal.port1.onmessage = () => { const r = fila.shift(); if (r) r(); };
+            window.cederTela = () => new Promise(resolve => { fila.push(resolve); canal.port2.postMessage(0); });
+        })();
+    </script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
 </body>
