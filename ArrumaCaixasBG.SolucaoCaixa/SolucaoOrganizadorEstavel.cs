@@ -18,38 +18,65 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
     private readonly double minApoio;
     private readonly bool rapido;
     private readonly ModoCandidatos modo;
+    private readonly OrdemEixos[] eixos;
+    private readonly bool incluirContato;
+    private readonly bool melhorEncaixe;
+    private readonly ConfiguracaoOrganizacao? configuracao;
 
     public string Nome { get; }
 
-    /// <param name="rapido">Testa só as 4 combinações que mais costumam vencer (cerca de 9x menos trabalho).
+    /// <param name="rapido">Testa só as combinações que mais costumam vencer (cerca de 9x menos trabalho).
     /// Por padrão liga no navegador (Blazor WebAssembly), que é bem mais lento e tem uma única thread.</param>
     /// <param name="modo">Como as posições candidatas são geradas (completo ou só pontos extremos).</param>
+    /// <param name="incluirContato">Inclui as combinações que escolhem a posição pelo maior contato com paredes e vizinhas
+    /// (na varredura completa e no modo rápido).</param>
+    /// <param name="melhorEncaixe">Acrescenta uma tentativa que, a cada passo, escolhe a caixa que melhor encaixa
+    /// em vez de seguir a ordem.</param>
+    /// <param name="configuracao">Se informada, o apoio mínimo e a restrição de orientação vêm dela (valem na hora de arrumar).</param>
     public SolucaoOrganizadorEstavel(string nome, int tentativasAleatorias = 0, double minApoio = 0.65, bool? rapido = null,
-        ModoCandidatos modo = ModoCandidatos.Automatico)
+        ModoCandidatos modo = ModoCandidatos.Automatico,
+        bool incluirContato = true, bool melhorEncaixe = false, ConfiguracaoOrganizacao? configuracao = null)
     {
-        this.modo = modo;
         Nome = nome;
         this.tentativasAleatorias = tentativasAleatorias;
         this.minApoio = minApoio;
         this.rapido = rapido ?? OperatingSystem.IsBrowser();
+        this.modo = modo;
+        this.incluirContato = incluirContato;
+        eixos = incluirContato
+            ? new[] { OrdemEixos.YZX, OrdemEixos.YXZ, OrdemEixos.ZYX, OrdemEixos.Contato }
+            : new[] { OrdemEixos.YZX, OrdemEixos.YXZ, OrdemEixos.ZYX };
+        this.melhorEncaixe = melhorEncaixe;
+        this.configuracao = configuracao;
     }
+
+    private double ApoioMinimo => configuracao?.MinApoio ?? minApoio;
+    private RestricaoOrientacao Restricao => configuracao?.Orientacao ?? RestricaoOrientacao.Qualquer;
+
+    private readonly record struct Tarefa(List<Caixa> Ordem, Estrategia Estrategia, bool Dinamica);
 
     public ResultadoOrganizacao Arrumar(IEnumerable<Caixa> caixas, Prateleira prateleira)
     {
+        var apoio = ApoioMinimo;
+        var restricao = Restricao;
         var todas = caixas.Where(c => c.Largura > 0 && c.Altura > 0 && c.Comprimento > 0).ToList();
-        var estrategias = Enum.GetValues<OrdemEixos>()
-            .SelectMany(e => Enum.GetValues<PreferenciaOrientacao>().Select(o => new Estrategia(e, o)))
+        Estrategia E(OrdemEixos e, PreferenciaOrientacao o) => new(e, o, restricao);
+        var estrategias = eixos
+            .SelectMany(e => Enum.GetValues<PreferenciaOrientacao>().Select(o => E(e, o)))
             .ToList();
 
-        var tarefas = new List<(List<Caixa> ordem, Estrategia estrategia)>();
+        var tarefas = new List<Tarefa>();
         if (rapido)
         {
             // Combinações que mais venceram em testes com coleções reais (todas preferem caixas em pé).
             var porVolume = Ordenar(todas, Ordenacao.Volume);
-            tarefas.Add((porVolume, new Estrategia(OrdemEixos.YZX, PreferenciaOrientacao.MenorBase)));
-            tarefas.Add((porVolume, new Estrategia(OrdemEixos.YXZ, PreferenciaOrientacao.MenorBase)));
-            tarefas.Add((porVolume, new Estrategia(OrdemEixos.ZYX, PreferenciaOrientacao.MenorBase)));
-            tarefas.Add((Ordenar(todas, Ordenacao.MaiorDimensao), new Estrategia(OrdemEixos.YZX, PreferenciaOrientacao.MenorBase)));
+            var porMaior = Ordenar(todas, Ordenacao.MaiorDimensao);
+            tarefas.Add(new(porVolume, E(OrdemEixos.YZX, PreferenciaOrientacao.MenorBase), false));
+            tarefas.Add(new(porVolume, E(OrdemEixos.YXZ, PreferenciaOrientacao.MenorBase), false));
+            tarefas.Add(new(porVolume, E(OrdemEixos.ZYX, PreferenciaOrientacao.MenorBase), false));
+            tarefas.Add(new(porMaior, E(OrdemEixos.YZX, PreferenciaOrientacao.MenorBase), false));
+            if (incluirContato)
+                tarefas.Add(new(porVolume, E(OrdemEixos.Contato, PreferenciaOrientacao.MenorBase), false));
         }
         else
         {
@@ -57,9 +84,11 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
             {
                 var ordem = Ordenar(todas, ordenacao);
                 foreach (var estrategia in estrategias)
-                    tarefas.Add((ordem, estrategia));
+                    tarefas.Add(new(ordem, estrategia, false));
             }
         }
+        if (melhorEncaixe)
+            tarefas.Add(new(Ordenar(todas, Ordenacao.Volume), E(OrdemEixos.Contato, PreferenciaOrientacao.MenorBase), true));
 
         // Semente fixa: o mesmo conjunto de caixas sempre dá o mesmo resultado.
         var rnd = new Random(20240601);
@@ -70,11 +99,11 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
                 .OrderByDescending(t => t.chave)
                 .Select(t => t.caixa)
                 .ToList();
-            tarefas.Add((ordem, estrategias[rnd.Next(estrategias.Count)]));
+            tarefas.Add(new(ordem, estrategias[rnd.Next(estrategias.Count)], false));
         }
 
         var resultados = new Posicionador[tarefas.Count];
-        Parallel.For(0, tarefas.Count, i => resultados[i] = Empacotar(prateleira, tarefas[i].ordem, tarefas[i].estrategia));
+        Parallel.For(0, tarefas.Count, i => resultados[i] = Empacotar(prateleira, tarefas[i], apoio));
 
         // Percorre em ordem fixa para o desempate ser determinístico.
         Posicionador? melhor = null;
@@ -86,33 +115,14 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
                 melhor = candidato;
         }
 
-        var arrumada = melhor?.ParaPrateleira() ?? new Posicionador(prateleira, minApoio).ParaPrateleira();
+        var arrumada = melhor?.ParaPrateleira() ?? new Posicionador(prateleira, apoio).ParaPrateleira();
         return new ResultadoOrganizacao(Nome, new[] { arrumada }, Enumerable.Empty<Caixa>());
     }
 
-    private Posicionador Empacotar(Prateleira prateleira, List<Caixa> ordem, Estrategia estrategia)
-    {
-        var posicionador = new Posicionador(prateleira, minApoio) { Modo = modo };
-        var pendentes = new List<Caixa>(ordem);
-        // Uma caixa recusada pode passar a ter apoio depois que outras forem colocadas, então repete algumas passadas.
-        for (var passada = 0; passada < 2; passada++)
-        {
-            var mudou = false;
-            for (var i = 0; i < pendentes.Count;)
-            {
-                if (posicionador.TentarInserir(pendentes[i], estrategia))
-                {
-                    pendentes.RemoveAt(i);
-                    mudou = true;
-                }
-                else
-                    i++;
-            }
-            if (!mudou)
-                break;
-        }
-        return posicionador;
-    }
+    private Posicionador Empacotar(Prateleira prateleira, Tarefa tarefa, double apoio)
+        => tarefa.Dinamica
+            ? Empacotador.EmpacotarMelhorEncaixe(prateleira, tarefa.Ordem, tarefa.Estrategia, apoio, modo)
+            : Empacotador.Empacotar(prateleira, tarefa.Ordem, tarefa.Estrategia, apoio, modo);
 
     private static List<Caixa> Ordenar(List<Caixa> caixas, Ordenacao ordenacao)
     {

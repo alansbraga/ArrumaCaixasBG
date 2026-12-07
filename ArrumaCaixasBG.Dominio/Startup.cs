@@ -1,6 +1,7 @@
 ﻿using ArrumaCaixasBG.Dominio.Interfaces;
 using ArrumaCaixasBG.Dominio;
 using ArrumaCaixasBG.Dominio.Gravidade;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,7 @@ public static class Startup
 
     public static IServiceCollection AddArrumaCaixasInterativas(this IServiceCollection services)
     {
+        services.TryAddSingleton<ConfiguracaoOrganizacao>();
         services.AddScoped<IOrganizacaoInterativa, OrganizacaoInterativa>();
         return services;
     }

@@ -1,4 +1,6 @@
-﻿using ArrumaCaixasBG.Dominio.Interfaces;
+using ArrumaCaixasBG.Dominio;
+using ArrumaCaixasBG.Dominio.Interfaces;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ArrumaCaixasBG.SolucaoCaixa;
 using Sharp3DBinPacking.Algorithms;
 using Sharp3DBinPacking.Internal;
@@ -9,6 +11,7 @@ public static class Startup
 {
     public static IServiceCollection AddSolucoesComoCaixa(this IServiceCollection services)
     {
+        services.TryAddSingleton<ConfiguracaoOrganizacao>();
         services.AddTransient<ISolucaoOrganizador>(s => 
             new SolucaoOrganizadorBinPacking(parameter => new BinPackShelfAlgorithm(
                 parameter,
@@ -39,11 +42,13 @@ public static class Startup
                 "Guilhotina Menor altura Menor Sobra"
                 ));
         services.AddTransient<ISolucaoOrganizador>(s =>
-            new SolucaoOrganizadorEstavel("Estável (com apoio garantido)"));
+            new SolucaoOrganizadorEstavel("Estável (com apoio garantido)", incluirContato: true, melhorEncaixe: true,
+                configuracao: s.GetRequiredService<ConfiguracaoOrganizacao>()));
         // No navegador cada execução é bem mais lenta, então a versão com ordens aleatórias só existe fora dele.
         if (!OperatingSystem.IsBrowser())
             services.AddTransient<ISolucaoOrganizador>(s =>
-                new SolucaoOrganizadorEstavel("Estável + Ordens Aleatórias", tentativasAleatorias: 24));
+                new SolucaoOrganizadorEstavel("Estável + Ordens Aleatórias", tentativasAleatorias: 24, incluirContato: true, melhorEncaixe: true,
+                    configuracao: s.GetRequiredService<ConfiguracaoOrganizacao>()));
 
         return services;
     }
