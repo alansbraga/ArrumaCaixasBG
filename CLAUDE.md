@@ -17,7 +17,8 @@ Idioma do projeto: **português** (código, UI, commits, mensagens). Repositóri
 |---|---|
 | `ArrumaCaixasBG.Dominio` | Modelo e regras. Sem dependência de UI/arquivo. |
 | `ArrumaCaixasBG.DadosCSV` | Leitura dos CSV (`LeitorDados`), repositórios. |
-| `ArrumaCaixasBG.SolucaoCaixa` / `SolucaoSardine` | Algoritmos de organização (Bin packing, Estável, Sardine). |
+| `ArrumaCaixasBG.SolucaoCaixa` / `SolucaoSardine` | Algoritmos de organização (Bin packing, Estável, Otimizado, Sardine). |
+| `ArrumaCaixasBG.Benchmark` | Compara algoritmos em cenários sintéticos (aproveitamento, tempo, validade). |
 | `ArrumaCaixasBG.GeraXML`, `MostrarImagens`, `ArrumaCaixasBG` | Saídas e app de console antigo. |
 | `ArrumaCaixasBG.Blazor` | Front-end WASM (Radzen + Blazor3D). |
 
@@ -32,7 +33,13 @@ Idioma do projeto: **português** (código, UI, commits, mensagens). Repositóri
   no espaço da que sai.
 - `OrganizacaoInterativa` (+ `IOrganizacaoInterativa`): estado da tela Organizar (caixas livres, prateleiras livres,
   organizadas, dicionários `originais`/`vazias`), `DesfazerPrateleira`, `TrocarPorCaixaDisponivel`. `Iniciar` zera as organizadas.
-- `Gravidade/`: estratégias de posicionamento com gravidade usadas pelos algoritmos.
+- `Gravidade/`: posicionamento com gravidade. `Posicionador` (apoio, colisão; candidatos `Completo` ou `PontosExtremos`,
+  automático acima de 30 caixas; critério `Contato`; `Avaliar`/`Inserir`; `Compactar`), `Empacotador` (laços de inserção com
+  poda por dominância e `EmpacotarMelhorEncaixe`), `BuscaEmpacotamento` (recozimento sobre ordem, rotação e estratégia;
+  caixas idênticas formam grupo), `Estrategia`/`RestricaoOrientacao` (qualquer, em pé, deitada).
+- `ConfiguracaoOrganizacao` (singleton): apoio mínimo, orientação e esforço (`NivelEsforco`); lida pelos algoritmos na hora de
+  arrumar e pela tela. `ISolucaoOrganizadorAsync` = solução de busca (cede a tela, cancela, recebe o esforço).
+- `PlanejarTudoAsync` explora estratégias só com algoritmos rápidos e depois refaz cada prateleira com as sobras (`RefinarPlanoAsync`).
 
 ### CSV (`ArrumaCaixasBG.DadosCSV/LeitorDados.cs`)
 - `LerPrateleiras(byte[])`, `LerCaixas(byte[])` → `ResultadoLeitura<T>(Itens, Erros, Avisos)`; `ConferirConjunto` avisa caixas que
@@ -60,6 +67,14 @@ dotnet run --project ArrumaCaixasBG.Blazor/ArrumaCaixasBG.Blazor.csproj --urls h
 dotnet publish ArrumaCaixasBG.Blazor -c Release -o <pasta>   # AOT só no Release; leva vários minutos; precisa do workload wasm-tools-net10
 ```
 Após mudar `.razor`/`.cs`, **reinicie** o `dotnet run`: o servidor antigo continua servindo o build velho.
+
+## Benchmark dos algoritmos
+```powershell
+dotnet run -c Release --project ArrumaCaixasBG.Benchmark -- [--plano | --so-plano] [--filtro "texto|outro"] [--cenario texto] [--exp] [--perfil]
+```
+Cenários sintéticos (semente fixa) com validador independente de colisão, limites e apoio. `--exp` inclui as variações de
+`Experimentos.cs`; `--perfil` mede a busca local (ms por iteração). Rode antes e depois de mexer em algoritmo.
+Medidas de referência (uma prateleira, % do volume): Estável 84–92%, Otimizado +0,5 a +5 pontos sobre o Estável.
 
 ## Testar no navegador
 1. `python scripts/servir_arquivos.py <pasta com CSV/JSON>` (CORS em 127.0.0.1:5200) e o app em localhost:5199.
