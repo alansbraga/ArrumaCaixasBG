@@ -31,6 +31,6 @@ public sealed class ConfiguracaoOrganizacao
     /// <summary>Quais orientações as caixas podem ter (qualquer, só em pé ou só deitada).</summary>
     public RestricaoOrientacao Orientacao { get; set; } = RestricaoOrientacao.Qualquer;
 
-    /// <summary>Esforço dos algoritmos de busca.</summary>
-    public NivelEsforco Esforco { get; set; } = NivelEsforco.Normal;
+    /// <summary>Esforço dos algoritmos de busca. No navegador (uma só thread, mais lento) o padrão é o mais leve.</summary>
+    public NivelEsforco Esforco { get; set; } = OperatingSystem.IsBrowser() ? NivelEsforco.Rapido : NivelEsforco.Normal;
 }

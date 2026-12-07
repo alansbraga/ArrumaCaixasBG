@@ -167,7 +167,12 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
         if (sol.Length == 0 || pr.Length == 0 || cx.Length == 0)
             return null;
 
-        var total = 3 * pr.Length + pr.Length * (pr.Length + 1) / 2;
+        // Algoritmos de busca (lentos) ficam para o refinamento; a exploração das estratégias usa os rápidos.
+        var exploracao = sol.Where(x => x is not ISolucaoOrganizadorAsync).ToArray();
+        if (exploracao.Length == 0)
+            exploracao = sol;
+
+        var total = 3 * pr.Length + pr.Length * (pr.Length + 1) / 2 + 2 * pr.Length;
         var feitos = 0;
         void Avancou(string descricao) =>
             progresso?.Report(new ProgressoOrganizacao(Math.Min(++feitos, total), total, descricao));
@@ -198,7 +203,7 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
 
                 foreach (var original in candidatas)
                 {
-                    var arrumada = await MelhorResultadoAsync(sol, original, restantes, cancellationToken, NivelEsforco.Rapido);
+                    var arrumada = await MelhorResultadoAsync(exploracao, original, restantes, cancellationToken, NivelEsforco.Rapido);
                     Avancou($"{nome}: {original.Nome}");
                     if (arrumada is null)
                         continue;
@@ -231,8 +236,6 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
                 usadas.Sum(VolumeCaixas), Array.Empty<string>()));
         }
 
-        progresso?.Report(new ProgressoOrganizacao(total, total, "Concluído"));
-
         var melhor = planos
             .OrderByDescending(p => p.CaixasColocadas)
             .ThenByDescending(p => p.VolumeColocado)
@@ -242,7 +245,75 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
         var comparacao = planos
             .Select(p => $"{p.Estrategia}: {p.CaixasColocadas} caixas em {p.Prateleiras.Count} prateleiras")
             .ToArray();
-        return melhor with { Comparacao = comparacao };
+
+        var refinado = await RefinarPlanoAsync(melhor, sol, pr, cx, cancellationToken, Avancou);
+        if (refinado.CaixasColocadas != melhor.CaixasColocadas || refinado.VolumeColocado != melhor.VolumeColocado)
+            comparacao = comparacao.Append(
+                $"Refinamento (cada prateleira refeita com as sobras): {refinado.CaixasColocadas} caixas em {refinado.Prateleiras.Count} prateleiras").ToArray();
+
+        progresso?.Report(new ProgressoOrganizacao(total, total, "Concluído"));
+        return refinado with { Comparacao = comparacao };
+    }
+
+    /// <summary>
+    /// Melhora o plano refazendo cada prateleira usada com o que ela já tem mais as caixas que sobraram: se o
+    /// resultado colocar mais caixas (ou o mesmo número com mais volume) ele substitui o anterior. Assim uma caixa
+    /// que ficou de fora pode trocar de lugar com outra, e o que sai de uma prateleira volta para o conjunto.
+    /// Na segunda rodada o esforço dos algoritmos de busca cai para o mínimo, para não demorar.
+    /// </summary>
+    private async Task<PlanoOrganizacao> RefinarPlanoAsync(PlanoOrganizacao plano, ISolucaoOrganizador[] sol,
+        Prateleira[] pr, Caixa[] cx, CancellationToken cancellationToken, Action<string> avancou)
+    {
+        var porNome = new Dictionary<string, Caixa>();
+        foreach (var c in cx)
+            porNome.TryAdd(c.Nome, c);
+        var usadas = plano.Prateleiras.ToList();
+        var colocadas = usadas.SelectMany(p => p.Caixas.Select(c => c.Nome)).ToHashSet();
+        var restantes = cx.Where(c => !colocadas.Contains(c.Nome)).ToList();
+        var melhorou = false;
+
+        for (var rodada = 0; rodada < 2 && restantes.Count > 0; rodada++)
+        {
+            var esforco = rodada == 0 ? (configuracao?.Esforco ?? NivelEsforco.Normal) : NivelEsforco.Rapido;
+            var mudou = false;
+            for (var i = 0; i < usadas.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var atual = usadas[i];
+                var original = pr.FirstOrDefault(p => p.Nome == atual.Nome);
+                avancou($"Refinando {atual.Nome}");
+                if (original is null || restantes.Count == 0)
+                    continue;
+
+                var pool = restantes
+                    .Concat(atual.Caixas.Select(c => porNome.GetValueOrDefault(c.Nome)).OfType<Caixa>())
+                    .ToList();
+                var novo = await MelhorResultadoAsync(sol, original, pool, cancellationToken, esforco);
+                if (novo is null)
+                    continue;
+
+                var qtdAtual = atual.Caixas.Count();
+                var qtdNova = novo.Caixas.Count();
+                if (qtdNova < qtdAtual || (qtdNova == qtdAtual && VolumeCaixas(novo) <= VolumeCaixas(atual) + 1))
+                    continue;
+
+                usadas[i] = novo;
+                var nomesNovos = novo.Caixas.Select(c => c.Nome).ToHashSet();
+                restantes.RemoveAll(c => nomesNovos.Contains(c.Nome));
+                foreach (var c in atual.Caixas)
+                    if (!nomesNovos.Contains(c.Nome) && porNome.TryGetValue(c.Nome, out var original2)
+                        && !restantes.Any(r => r.Nome == c.Nome))
+                        restantes.Add(original2);
+                mudou = melhorou = true;
+            }
+            if (!mudou)
+                break;
+        }
+
+        if (!melhorou)
+            return plano;
+        return new PlanoOrganizacao(plano.Estrategia + " + refinamento", usadas, cx.Length - restantes.Count, restantes.Count,
+            usadas.Sum(VolumeCaixas), plano.Comparacao);
     }
 
     public void AplicarPlano(PlanoOrganizacao plano)
