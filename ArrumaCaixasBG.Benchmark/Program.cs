@@ -4,7 +4,7 @@ using ArrumaCaixasBG.Dominio;
 using ArrumaCaixasBG.Dominio.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 
-// Uso: dotnet run -c Release --project ArrumaCaixasBG.Benchmark -- [--filtro texto] [--cenario texto] [--plano | --so-plano]
+// Uso: dotnet run -c Release --project ArrumaCaixasBG.Benchmark -- [--filtro texto] [--cenario texto] [--plano | --so-plano] [--exp]
 // Compara os algoritmos nos cenários sintéticos: caixas colocadas, % do volume da prateleira, tempo e validade.
 var filtro = Argumento("--filtro");
 var filtroCenario = Argumento("--cenario");
@@ -15,8 +15,12 @@ var services = new ServiceCollection();
 services.AddSolucoesComoCaixa();
 services.AddGravidadeNasSolucoes();
 using var provider = services.BuildServiceProvider();
-var solucoes = provider.GetServices<ISolucaoOrganizador>()
-    .Where(s => filtro is null || s.Nome.Contains(filtro, StringComparison.OrdinalIgnoreCase))
+var todas = provider.GetServices<ISolucaoOrganizador>().ToList();
+if (args.Contains("--exp"))
+    todas.AddRange(Experimentos.Criar());
+// O filtro aceita alternativas separadas por | (ex.: --filtro "EXP|Estável (com").
+var solucoes = todas
+    .Where(s => filtro is null || filtro.Split('|').Any(f => s.Nome.Contains(f, StringComparison.OrdinalIgnoreCase)))
     .ToList();
 
 var cenarios = Cenarios.Todos()

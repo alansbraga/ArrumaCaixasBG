@@ -38,6 +38,7 @@ public static class Cenarios
             Um("Mistura, 8 prateleiras e 110 caixas", misto, 110, 5),
             Um("Mistura apertada, 8 prateleiras e 160 caixas", misto, 160, 6),
             Um("Cubos, 4 prateleiras e 70 caixas", cubos, 70, 7),
+            Um("Prateleira enorme 2400mm, 250 caixas", Prateleiras("Enorme", 1, 2400, 330, 390), 250, 8),
         };
     }
 

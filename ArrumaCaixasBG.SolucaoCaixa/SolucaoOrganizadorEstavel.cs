@@ -17,13 +17,17 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
     private readonly int tentativasAleatorias;
     private readonly double minApoio;
     private readonly bool rapido;
+    private readonly ModoCandidatos modo;
 
     public string Nome { get; }
 
     /// <param name="rapido">Testa só as 4 combinações que mais costumam vencer (cerca de 9x menos trabalho).
     /// Por padrão liga no navegador (Blazor WebAssembly), que é bem mais lento e tem uma única thread.</param>
-    public SolucaoOrganizadorEstavel(string nome, int tentativasAleatorias = 0, double minApoio = 0.65, bool? rapido = null)
+    /// <param name="modo">Como as posições candidatas são geradas (completo ou só pontos extremos).</param>
+    public SolucaoOrganizadorEstavel(string nome, int tentativasAleatorias = 0, double minApoio = 0.65, bool? rapido = null,
+        ModoCandidatos modo = ModoCandidatos.Automatico)
     {
+        this.modo = modo;
         Nome = nome;
         this.tentativasAleatorias = tentativasAleatorias;
         this.minApoio = minApoio;
@@ -88,7 +92,7 @@ internal class SolucaoOrganizadorEstavel : ISolucaoOrganizador, ISolucaoComGravi
 
     private Posicionador Empacotar(Prateleira prateleira, List<Caixa> ordem, Estrategia estrategia)
     {
-        var posicionador = new Posicionador(prateleira, minApoio);
+        var posicionador = new Posicionador(prateleira, minApoio) { Modo = modo };
         var pendentes = new List<Caixa>(ordem);
         // Uma caixa recusada pode passar a ter apoio depois que outras forem colocadas, então repete algumas passadas.
         for (var passada = 0; passada < 2; passada++)
