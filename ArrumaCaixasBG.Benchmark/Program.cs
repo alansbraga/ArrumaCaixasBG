@@ -1,0 +1,75 @@
+using System.Diagnostics;
+using ArrumaCaixasBG.Benchmark;
+using ArrumaCaixasBG.Dominio;
+using ArrumaCaixasBG.Dominio.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+
+// Uso: dotnet run -c Release --project ArrumaCaixasBG.Benchmark -- [--filtro texto] [--cenario texto] [--plano | --so-plano]
+// Compara os algoritmos nos cenários sintéticos: caixas colocadas, % do volume da prateleira, tempo e validade.
+var filtro = Argumento("--filtro");
+var filtroCenario = Argumento("--cenario");
+var soPlano = args.Contains("--so-plano");
+var plano = args.Contains("--plano") || soPlano;
+
+var services = new ServiceCollection();
+services.AddSolucoesComoCaixa();
+services.AddGravidadeNasSolucoes();
+using var provider = services.BuildServiceProvider();
+var solucoes = provider.GetServices<ISolucaoOrganizador>()
+    .Where(s => filtro is null || s.Nome.Contains(filtro, StringComparison.OrdinalIgnoreCase))
+    .ToList();
+
+var cenarios = Cenarios.Todos()
+    .Where(c => filtroCenario is null || c.Nome.Contains(filtroCenario, StringComparison.OrdinalIgnoreCase))
+    .ToList();
+
+if (!soPlano)
+{
+    Console.WriteLine("== Uma prateleira por vez (recebe o conjunto de caixas todo) ==");
+    foreach (var cenario in cenarios.Where(c => c.Prateleiras.Count == 1))
+    {
+        var prat = cenario.Prateleiras[0];
+        Console.WriteLine($"\n{cenario.Nome}  [{prat.Largura}x{prat.Altura}x{prat.Profundidade}, {cenario.Caixas.Count} caixas, volume das caixas = {Litros(cenario.Caixas.Sum(c => c.Volume)):N1} L, prateleira = {Litros(prat.Volume):N1} L]");
+        Console.WriteLine($"{"Algoritmo",-46} {"caixas",6} {"uso",7} {"ms",8}  validade");
+        foreach (var s in solucoes)
+        {
+            var relogio = Stopwatch.StartNew();
+            ResultadoOrganizacao r;
+            try { r = s.Arrumar(cenario.Caixas, prat); }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"{s.Nome,-46} ERRO: {ex.Message.Split('\n')[0]}");
+                continue;
+            }
+            relogio.Stop();
+            var melhor = r.Prateleiras.OrderByDescending(p => p.Caixas.Sum(c => c.Volume)).First();
+            var vol = melhor.Caixas.Sum(c => c.Volume);
+            var problemas = Validador.Conferir(melhor);
+            Console.WriteLine($"{s.Nome,-46} {melhor.Caixas.Count(),6} {vol / prat.Volume,7:P1} {relogio.ElapsedMilliseconds,8}  {(problemas.Count == 0 ? "ok" : problemas.Count + " problema(s): " + problemas[0])}");
+        }
+    }
+}
+
+if (plano)
+{
+    Console.WriteLine("\n== Organizar tudo (varias prateleiras) ==");
+    foreach (var cenario in cenarios.Where(c => c.Prateleiras.Count > 1))
+    {
+        var org = new OrganizacaoInterativa(new RepositorioCaixasMemoria(cenario.Caixas), new RepositorioPrateleirasMemoria(cenario.Prateleiras), solucoes);
+        org.Iniciar();
+        var relogio = Stopwatch.StartNew();
+        var p = await org.PlanejarTudoAsync(solucoes, org.PrateleirasVazias(), org.CaixasDisponiveis(), CancellationToken.None);
+        relogio.Stop();
+        var volPrat = cenario.Prateleiras.Sum(x => x.Volume);
+        var invalidas = p is null ? 0 : p.Prateleiras.Sum(x => Validador.Conferir(x).Count);
+        Console.WriteLine($"{cenario.Nome,-48} caixas {p?.CaixasColocadas ?? 0,3}/{cenario.Caixas.Count,-3} volume {(p?.VolumeColocado ?? 0) / volPrat,6:P1} das prateleiras  {relogio.Elapsed.TotalSeconds,6:N1}s  {(invalidas == 0 ? "ok" : invalidas + " problema(s)")}  [{p?.Estrategia}]");
+    }
+}
+
+static decimal Litros(decimal mm3) => mm3 / 1_000_000m;
+
+string? Argumento(string nome)
+{
+    var i = Array.IndexOf(args, nome);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
