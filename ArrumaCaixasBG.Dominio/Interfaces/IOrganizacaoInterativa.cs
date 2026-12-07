@@ -42,4 +42,26 @@ public interface IOrganizacaoInterativa
     /// do tamanho de <paramref name="espaco"/>. As caixas saem das disponíveis e suas posições são deslocadas para o espaço.
     /// </summary>
     void PreencherEspaco(Prateleira destino, Prateleira resultado, EspacoVazio espaco);
+
+    /// <summary>
+    /// Organiza tudo de uma vez: testa várias estratégias de distribuição das caixas pelas prateleiras
+    /// (ordem do arquivo, maiores primeiro, menores primeiro e melhor aproveitamento primeiro) e devolve a melhor.
+    /// Não altera o estado; use <see cref="AplicarPlano"/> para valer. Nulo se nada coube.
+    /// </summary>
+    Task<PlanoOrganizacao?> PlanejarTudoAsync(IEnumerable<ISolucaoOrganizador> solucoesLocal,
+        IEnumerable<Prateleira> prateleirasLocal,
+        IEnumerable<Caixa> caixasLocal,
+        CancellationToken cancellationToken,
+        IProgress<ProgressoOrganizacao>? progresso = null);
+
+    /// <summary>Usa todas as prateleiras do plano (como <see cref="UsarPrateleira"/> faria uma a uma).</summary>
+    void AplicarPlano(PlanoOrganizacao plano);
+
+    /// <summary>
+    /// Percorre as prateleiras organizadas e, em cada uma, preenche o maior espaço vazio com as caixas disponíveis
+    /// (rodando os algoritmos só nele), repetindo até nada mais caber.
+    /// </summary>
+    Task<ResumoMelhoria> MelhorarEspacosAsync(IEnumerable<ISolucaoOrganizador> solucoesLocal,
+        CancellationToken cancellationToken,
+        IProgress<ProgressoOrganizacao>? progresso = null);
 }

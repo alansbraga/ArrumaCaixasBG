@@ -123,6 +123,185 @@ public class OrganizacaoInterativa : IOrganizacaoInterativa
         organizada.SubstituiCaixas(organizada.Caixas.Concat(novas));
     }
 
+    // Roda os algoritmos numa só prateleira e devolve o melhor resultado: o que coloca mais volume de caixas.
+    private async Task<Prateleira?> MelhorResultadoAsync(IReadOnlyCollection<ISolucaoOrganizador> solucoesLocal,
+        Prateleira prateleira, IReadOnlyCollection<Caixa> caixasLocal, CancellationToken cancellationToken)
+    {
+        var resultados = await OrganizarAsync(solucoesLocal, new[] { prateleira }, caixasLocal, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        Prateleira? melhor = null;
+        decimal melhorVolume = 0;
+        var melhorQuantidade = 0;
+        foreach (var p in resultados.SelectMany(r => r.Prateleiras))
+        {
+            var lista = p.Caixas.ToArray();
+            if (lista.Length == 0)
+                continue;
+            var volume = lista.Sum(c => c.Volume);
+            if (volume > melhorVolume || (volume == melhorVolume && lista.Length > melhorQuantidade))
+            {
+                melhor = p;
+                melhorVolume = volume;
+                melhorQuantidade = lista.Length;
+            }
+        }
+        return melhor;
+    }
+
+    private static decimal VolumeCaixas(Prateleira p) => p.Caixas.Sum(c => c.Volume);
+
+    public async Task<PlanoOrganizacao?> PlanejarTudoAsync(
+        IEnumerable<ISolucaoOrganizador> solucoesLocal,
+        IEnumerable<Prateleira> prateleirasLocal,
+        IEnumerable<Caixa> caixasLocal,
+        CancellationToken cancellationToken,
+        IProgress<ProgressoOrganizacao>? progresso = null)
+    {
+        var sol = solucoesLocal.ToArray();
+        var pr = prateleirasLocal.ToArray();
+        var cx = caixasLocal.ToArray();
+        if (sol.Length == 0 || pr.Length == 0 || cx.Length == 0)
+            return null;
+
+        var total = 3 * pr.Length + pr.Length * (pr.Length + 1) / 2;
+        var feitos = 0;
+        void Avancou(string descricao) =>
+            progresso?.Report(new ProgressoOrganizacao(Math.Min(++feitos, total), total, descricao));
+        progresso?.Report(new ProgressoOrganizacao(0, total, "Iniciando..."));
+
+        var estrategias = new (string Nome, Prateleira[] Ordem, bool MelhorPrimeiro)[]
+        {
+            ("Prateleiras na ordem do arquivo", pr.OrderBy(p => p.Ordem).ToArray(), false),
+            ("Maiores prateleiras primeiro", pr.OrderByDescending(p => p.Volume).ToArray(), false),
+            ("Menores prateleiras primeiro", pr.OrderBy(p => p.Volume).ToArray(), false),
+            ("Melhor aproveitamento primeiro", pr, true)
+        };
+
+        var planos = new List<PlanoOrganizacao>();
+        foreach (var (nome, ordem, melhorPrimeiro) in estrategias)
+        {
+            var restantes = cx.ToList();
+            var usadas = new List<Prateleira>();
+            var pendentes = ordem.ToList();
+
+            while (pendentes.Count > 0 && restantes.Count > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var candidatas = melhorPrimeiro ? pendentes.ToList() : new List<Prateleira> { pendentes[0] };
+                (Prateleira Original, Prateleira Arrumada)? escolhida = null;
+                var melhorAproveitamento = -1m;
+                var melhorQuantidade = 0;
+
+                foreach (var original in candidatas)
+                {
+                    var arrumada = await MelhorResultadoAsync(sol, original, restantes, cancellationToken);
+                    Avancou($"{nome}: {original.Nome}");
+                    if (arrumada is null)
+                        continue;
+                    var aproveitamento = original.Volume == 0 ? 0 : VolumeCaixas(arrumada) / original.Volume;
+                    var quantidade = arrumada.Caixas.Count();
+                    if (aproveitamento > melhorAproveitamento || (aproveitamento == melhorAproveitamento && quantidade > melhorQuantidade))
+                    {
+                        escolhida = (original, arrumada);
+                        melhorAproveitamento = aproveitamento;
+                        melhorQuantidade = quantidade;
+                    }
+                }
+
+                if (escolhida is null)
+                {
+                    if (melhorPrimeiro)
+                        break; // nenhuma prateleira que sobrou recebe mais nada
+                    pendentes.RemoveAt(0); // nada coube nesta: tenta a próxima
+                    continue;
+                }
+
+                var (usada, resultado) = escolhida.Value;
+                usadas.Add(resultado);
+                pendentes.Remove(usada);
+                var nomes = resultado.Caixas.Select(c => c.Nome).ToHashSet();
+                restantes.RemoveAll(c => nomes.Contains(c.Nome));
+            }
+
+            planos.Add(new PlanoOrganizacao(nome, usadas, cx.Length - restantes.Count, restantes.Count,
+                usadas.Sum(VolumeCaixas), Array.Empty<string>()));
+        }
+
+        progresso?.Report(new ProgressoOrganizacao(total, total, "Concluído"));
+
+        var melhor = planos
+            .OrderByDescending(p => p.CaixasColocadas)
+            .ThenByDescending(p => p.VolumeColocado)
+            .First();
+        if (melhor.CaixasColocadas == 0)
+            return null;
+        var comparacao = planos
+            .Select(p => $"{p.Estrategia}: {p.CaixasColocadas} caixas em {p.Prateleiras.Count} prateleiras")
+            .ToArray();
+        return melhor with { Comparacao = comparacao };
+    }
+
+    public void AplicarPlano(PlanoOrganizacao plano)
+    {
+        foreach (var prateleira in plano.Prateleiras)
+            UsarPrateleira(prateleira);
+    }
+
+    public async Task<ResumoMelhoria> MelhorarEspacosAsync(
+        IEnumerable<ISolucaoOrganizador> solucoesLocal,
+        CancellationToken cancellationToken,
+        IProgress<ProgressoOrganizacao>? progresso = null)
+    {
+        const int MaximoRodadas = 5;
+        const int MaximoPorPrateleira = 30;
+        var sol = solucoesLocal.ToArray();
+        var colocadas = 0;
+        var preenchimentos = 0;
+        var melhoradas = new List<string>();
+        if (sol.Length == 0)
+            return new ResumoMelhoria(0, melhoradas, 0);
+
+        for (var rodada = 0; rodada < MaximoRodadas; rodada++)
+        {
+            var colocouNaRodada = false;
+            var alvos = organizadas.Where(p => !p.SemLimite).ToArray();
+            for (var i = 0; i < alvos.Length; i++)
+            {
+                var prateleira = alvos[i];
+                for (var tentativa = 0; tentativa < MaximoPorPrateleira && caixas.Count > 0; tentativa++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    progresso?.Report(new ProgressoOrganizacao(i, alvos.Length,
+                        $"Rodada {rodada + 1}: procurando espaço vazio em {prateleira.Nome}"));
+                    var menorMedida = caixas.Min(c => Math.Min(c.Altura, Math.Min(c.Largura, c.Comprimento)));
+                    var espaco = await EspacoVazio.BuscarMaiorAsync(prateleira, menorMedida, cancellationToken);
+                    if (espaco is null)
+                        break;
+
+                    progresso?.Report(new ProgressoOrganizacao(i, alvos.Length,
+                        $"Rodada {rodada + 1}: {prateleira.Nome}, espaço {espaco.Largura:0} x {espaco.Altura:0} x {espaco.Profundidade:0} mm"));
+                    var virtual_ = espaco.CriaPrateleira($"Espaço em {prateleira.Nome}");
+                    var melhor = await MelhorResultadoAsync(sol, virtual_, caixas.ToArray(), cancellationToken);
+                    if (melhor is null)
+                        break; // o maior espaço não serve para nenhuma caixa: os menores também não
+
+                    var quantidade = melhor.Caixas.Count();
+                    PreencherEspaco(prateleira, melhor, espaco);
+                    colocadas += quantidade;
+                    preenchimentos++;
+                    colocouNaRodada = true;
+                    if (!melhoradas.Contains(prateleira.Nome))
+                        melhoradas.Add(prateleira.Nome);
+                }
+            }
+            if (!colocouNaRodada || caixas.Count == 0)
+                break;
+        }
+
+        progresso?.Report(new ProgressoOrganizacao(1, 1, "Concluído"));
+        return new ResumoMelhoria(colocadas, melhoradas, preenchimentos);
+    }
+
     public bool ExcluirCaixa(string nome, bool definitivamente)
     {
         var prateleira = organizadas.FirstOrDefault(p => p.Caixas.Any(c => c.Nome == nome));

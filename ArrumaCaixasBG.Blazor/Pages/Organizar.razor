@@ -99,6 +99,49 @@ else
                     <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-1">
                         Acha o maior bloco vazio da prateleira mostrada e roda os algoritmos só nele, com as caixas disponíveis.
                     </RadzenText>
+                    @if (executando)
+                    {
+                        <div class="progresso rz-mt-2">
+                            <RadzenText TextStyle="TextStyle.Caption">@progresso.Descricao</RadzenText>
+                            <RadzenProgressBar Value=@progresso.Percentual ShowValue="false" Style="height: .5rem" />
+                            <RadzenButton Click=@Cancelar Icon="stop" Text="Cancelar" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" class="rz-mt-2" Style="width: 100%" />
+                        </div>
+                    }
+                    else
+                    {
+                        <RadzenButton Click=@MelhorarTudo Icon="auto_fix_high" Text="Melhorar todas as prateleiras" ButtonStyle="ButtonStyle.Secondary"
+                                      Disabled=@(caixas.Count == 0 || organizadas.Count == 0 || solucoesSelecionadas.Count == 0 || buscandoEspaco)
+                                      Style="width: 100%" class="rz-mt-2" />
+                        <RadzenText TextStyle="TextStyle.Caption" class="texto-suave rz-mt-1">
+                            Repete o preenchimento de espaços vazios em todas as prateleiras, até nada mais caber. Usa os algoritmos
+                            escolhidos na aba Organizar (os Sardine demoram mais).
+                        </RadzenText>
+                    }
+                    <div class="situacao rz-mt-3">
+                        <RadzenText TextStyle="TextStyle.Overline">Situação</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2">
+                            <b>@caixas.Count</b> caixas sem prateleira (@((caixas.Sum(c => c.Volume) / 1_000_000m).ToString("N1")) litros).
+                        </RadzenText>
+                        @if (prateleiraMostrada is not null && !prateleiraMostrada.SemLimite)
+                        {
+                            <RadzenText TextStyle="TextStyle.Body2">
+                                Maior espaço vazio em <b>@prateleiraMostrada.Nome</b>:
+                                @if (calculandoEspaco)
+                                {
+                                    <span class="texto-suave">calculando...</span>
+                                }
+                                else if (maiorEspacoMostrado is null)
+                                {
+                                    <span>nenhum onde caiba uma caixa disponível.</span>
+                                }
+                                else
+                                {
+                                    <span><b>@maiorEspacoMostrado.Largura.ToString("0") &times; @maiorEspacoMostrado.Altura.ToString("0") &times; @maiorEspacoMostrado.Profundidade.ToString("0") mm</b>
+                                        (@((maiorEspacoMostrado.Volume / prateleiraMostrada.Volume).ToString("P0")) da prateleira).</span>
+                                }
+                            </RadzenText>
+                        }
+                    </div>
                 </RadzenCard>
             </RadzenColumn>
 
@@ -134,6 +177,11 @@ else
                             <RadzenButton Click=@SelecionarPrateleira Icon="check" Text="Usar esta organização"
                                           ButtonStyle="ButtonStyle.Success"
                                           Disabled=@(executando || linhaSelecionada is null) />
+                            @if (espaco is null && !executando)
+                            {
+                                <RadzenButton Click=@OrganizarTudo Icon="auto_awesome" Text="Organizar tudo (automático)"
+                                              ButtonStyle="ButtonStyle.Secondary" Disabled=@(!PodeOrganizar) />
+                            }
                             @if (!executando && !PodeOrganizar)
                             {
                                 <RadzenText TextStyle="TextStyle.Caption" class="texto-suave">
@@ -199,7 +247,7 @@ else
                                      ExcluiuCaixa=@ExcluiuCaixa
                                      CaixasLivres=@caixas
                                      Trocou=@Trocou
-                                     PrateleiraMudou=@(p => prateleiraMostrada = p)
+                                     PrateleiraMudou=@MostrouPrateleira
                                      Prateleiras=@organizadas
                                      TextoVazio=@(visao == 2 ? "Nenhuma prateleira organizada ainda." : "Escolha uma linha da tabela para ver a prateleira em 3D.")>
                     </VisaoPrateleira>
@@ -233,6 +281,11 @@ else
     private Prateleira? espacoDestino;
     private Prateleira? espacoVirtual;
     private bool buscandoEspaco;
+
+    // Maior espaço vazio da prateleira mostrada (aba Organizadas); a versão evita que um cálculo velho sobrescreva um novo.
+    private EspacoVazio? maiorEspacoMostrado;
+    private bool calculandoEspaco;
+    private int versaoEspaco;
 
     private bool executando;
     private ProgressoOrganizacao progresso;
@@ -408,6 +461,7 @@ else
 
     private void Trocou(TrocaRealizada troca)
     {
+        _ = AtualizaMaiorEspaco();
         if (!troca.BEstavaFora)
             return; // trocou entre prateleiras: as caixas sem prateleira continuam as mesmas
 
@@ -418,6 +472,181 @@ else
         caixas.Clear();
         caixas.AddRange(organizador.CaixasDisponiveis().OrderBy(c => c.Nome));
         caixasSelecionadas = caixas.Where(c => escolhidas.Contains(c.Nome)).ToList();
+    }
+
+    private void MostrouPrateleira(Prateleira? mostrada)
+    {
+        prateleiraMostrada = mostrada;
+        _ = AtualizaMaiorEspaco();
+    }
+
+    private async Task AtualizaMaiorEspaco()
+    {
+        var versao = ++versaoEspaco;
+        var alvo = prateleiraMostrada;
+        maiorEspacoMostrado = null;
+        if (alvo is null || alvo.SemLimite || executando)
+        {
+            calculandoEspaco = false;
+            return;
+        }
+        calculandoEspaco = true;
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(150); // dá tempo de a tela desenhar e evita recalcular a cada clique rápido
+        if (versao != versaoEspaco)
+            return;
+        try
+        {
+            var menorMedida = caixas.Count > 0
+                ? caixas.Min(c => Math.Min(c.Altura, Math.Min(c.Largura, c.Comprimento)))
+                : 10m;
+            var achado = await EspacoVazio.BuscarMaiorAsync(alvo, menorMedida);
+            if (versao == versaoEspaco)
+                maiorEspacoMostrado = achado;
+        }
+        catch (Exception)
+        {
+            // é só uma informação na tela: se falhar, mostra "nenhum espaço"
+        }
+        finally
+        {
+            if (versao == versaoEspaco)
+                calculandoEspaco = false;
+        }
+        if (versao == versaoEspaco)
+            await InvokeAsync(StateHasChanged);
+    }
+
+    private IProgress<ProgressoOrganizacao> NovoAndamento() => new Progress<ProgressoOrganizacao>(p =>
+    {
+        progresso = p;
+        InvokeAsync(StateHasChanged);
+    });
+
+    private async Task OrganizarTudo()
+    {
+        if (executando || !PodeOrganizar)
+            return;
+
+        executando = true;
+        linhas.Clear();
+        linhasSelecionadas = null;
+        linhaSelecionada = null;
+        visaoSelecionar.Mostrar(null);
+        ConfigSardine.Value.LimiteSegundos = limiteSardine;
+        cancelamento = new CancellationTokenSource();
+        progresso = new ProgressoOrganizacao(0, 1, "Preparando...");
+        var relogio = Stopwatch.StartNew();
+        StateHasChanged();
+        await Task.Delay(50);
+
+        PlanoOrganizacao? plano = null;
+        var cancelado = false;
+        try
+        {
+            plano = await organizador.PlanejarTudoAsync(
+                solucoesSelecionadas.ToArray(),
+                prateleirasSelecionadas.ToArray(),
+                caixasSelecionadas.ToArray(),
+                cancelamento.Token,
+                NovoAndamento());
+        }
+        catch (OperationCanceledException)
+        {
+            cancelado = true;
+        }
+        catch (Exception ex)
+        {
+            Notificacao.Notify(NotificationSeverity.Error, "Erro ao organizar", ex.Message);
+        }
+        finally
+        {
+            executando = false;
+            cancelamento?.Dispose();
+            cancelamento = null;
+            StateHasChanged();
+        }
+
+        if (cancelado)
+        {
+            Notificacao.Notify(NotificationSeverity.Warning, "Organização cancelada", "Nada foi alterado.");
+            return;
+        }
+        if (plano is null)
+        {
+            Notificacao.Notify(NotificationSeverity.Warning, "Sem resultados", "Nenhuma caixa coube nas prateleiras escolhidas.");
+            return;
+        }
+
+        var texto = $"A melhor distribuição ({plano.Estrategia}) coloca {plano.CaixasColocadas} das {caixasSelecionadas.Count} caixas " +
+                    $"em {plano.Prateleiras.Count} prateleiras e deixa {plano.CaixasSobrando} sem prateleira. " +
+                    $"Estratégias testadas em {Formata(relogio.Elapsed)}: {string.Join("; ", plano.Comparacao)}. Aplicar?";
+        var aplicar = await DialogService.Confirm(texto, "Organizar tudo",
+            new ConfirmOptions { OkButtonText = "Aplicar", CancelButtonText = "Descartar", Width = "40rem" });
+        if (aplicar != true)
+            return;
+
+        organizador.AplicarPlano(plano);
+        Notificacao.Notify(NotificationSeverity.Success, "Tudo organizado",
+            $"{plano.CaixasColocadas} caixas em {plano.Prateleiras.Count} prateleiras; {plano.CaixasSobrando} ficaram sem prateleira.");
+        ArrumarTela();
+        visao = 2;
+        visaoSelecionar.Mostrar(organizadas.FirstOrDefault());
+    }
+
+    private async Task MelhorarTudo()
+    {
+        if (executando || caixas.Count == 0 || organizadas.Count == 0 || solucoesSelecionadas.Count == 0)
+            return;
+
+        executando = true;
+        ConfigSardine.Value.LimiteSegundos = limiteSardine;
+        cancelamento = new CancellationTokenSource();
+        progresso = new ProgressoOrganizacao(0, 1, "Preparando...");
+        var mostrada = prateleiraMostrada;
+        StateHasChanged();
+        await Task.Delay(50);
+
+        ResumoMelhoria? resumo = null;
+        var cancelado = false;
+        try
+        {
+            resumo = await organizador.MelhorarEspacosAsync(solucoesSelecionadas.ToArray(), cancelamento.Token, NovoAndamento());
+        }
+        catch (OperationCanceledException)
+        {
+            cancelado = true;
+        }
+        catch (Exception ex)
+        {
+            Notificacao.Notify(NotificationSeverity.Error, "Erro ao melhorar", ex.Message);
+        }
+        finally
+        {
+            executando = false;
+            cancelamento?.Dispose();
+            cancelamento = null;
+        }
+
+        // O que já foi encaixado antes de cancelar ou de um erro continua valendo: atualiza a tela de qualquer jeito.
+        var restantes = caixas.Count;
+        ArrumarTela();
+        visao = 2;
+        visaoSelecionar.Mostrar(mostrada is not null && organizadas.Contains(mostrada) ? mostrada : organizadas.FirstOrDefault());
+
+        if (cancelado)
+            Notificacao.Notify(NotificationSeverity.Warning, "Cancelado", "Os espaços já preenchidos foram mantidos.");
+        else if (resumo is not null && resumo.CaixasColocadas == 0)
+            Notificacao.Notify(NotificationSeverity.Info, "Nada a melhorar", "Nenhuma caixa disponível coube nos espaços vazios.");
+        else if (resumo is not null)
+            Notificacao.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Success,
+                Summary = "Prateleiras melhoradas",
+                Detail = $"{resumo.CaixasColocadas} caixas encaixadas em {resumo.Preenchimentos} espaços de {resumo.PrateleirasMelhoradas.Count} prateleiras. " +
+                         $"Sobraram {caixas.Count} caixas sem prateleira.",
+                Duration = 10000
+            });
     }
 
     private static string DescreveLugar(EspacoVazio e) =>
@@ -486,6 +715,7 @@ else
         caixasSelecionadas = caixas.Where(c => escolhidas.Contains(c.Nome)).ToList();
         Notificacao.Notify(NotificationSeverity.Info, "Caixa excluída",
             exclusao.Definitivamente ? $"\"{exclusao.Nome}\" foi excluída definitivamente." : $"\"{exclusao.Nome}\" voltou para as caixas disponíveis.");
+        _ = AtualizaMaiorEspaco();
     }
 
     private Task Salvar()
